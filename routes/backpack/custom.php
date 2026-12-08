@@ -25,7 +25,6 @@ Route::group([
     Route::crud('payment', 'PaymentCrudController');
     Route::crud('shipment', 'ShipmentCrudController');
     Route::crud('setting', 'SettingCrudController');
-    Route::crud('product-image', 'ProductImageCrudController');
 }); // this should be the absolute last line of this file
 
 /**

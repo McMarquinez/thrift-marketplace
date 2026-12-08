@@ -34,6 +34,7 @@ class Order extends Model
         'total',
         'payment_status',
         'shipping_status',
+        'delivery_method',
         'customer_name',
         'customer_email',
         'customer_phone',

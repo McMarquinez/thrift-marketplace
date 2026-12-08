@@ -34,13 +34,18 @@ class ProductRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'short_description' => ['nullable', 'string'],
             'price' => ['required', 'numeric', 'min:0'],
-            'compare_at_price' => ['nullable', 'numeric', 'min:0'],
+            'compare_at_price' => ['nullable', 'numeric', 'gte:price'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'stock_quantity' => ['required', 'integer', 'min:0'],
-            'condition' => ['required', Rule::in(['new', 'like_new', 'very_good', 'good', 'fair'])],
+            'condition' => ['required', Rule::in(array_keys(\App\Models\Product::CONDITIONS))],
             'status' => ['required', Rule::in(['draft', 'published', 'archived'])],
             'category_id' => ['required', 'exists:categories,id'],
             'brand_id' => ['nullable', 'exists:brands,id'],
+            'new_photos' => ['nullable', 'array', 'max:10'],
+            'new_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'remove_photos' => ['nullable', 'array'],
+            'remove_photos.*' => ['integer'],
+            'cover_photo' => ['nullable', 'integer'],
         ];
     }
 
@@ -52,7 +57,8 @@ class ProductRequest extends FormRequest
     public function attributes()
     {
         return [
-            //
+            'price' => 'our price',
+            'compare_at_price' => 'original retail price',
         ];
     }
 
@@ -64,7 +70,11 @@ class ProductRequest extends FormRequest
     public function messages()
     {
         return [
-            //
+            'compare_at_price.gte' => 'The original retail price should be the same as or higher than our price.',
+            'new_photos.max' => 'You can add up to 10 photos at a time.',
+            'new_photos.*.image' => 'Each photo must be an image file.',
+            'new_photos.*.mimes' => 'Photos must be JPG, PNG or WebP. On iPhone: Settings → Camera → Formats → Most Compatible.',
+            'new_photos.*.max' => 'Each photo must be 10 MB or smaller.',
         ];
     }
 }

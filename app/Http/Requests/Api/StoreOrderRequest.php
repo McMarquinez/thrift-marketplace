@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Support\Store;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreOrderRequest extends FormRequest
 {
@@ -17,12 +19,20 @@ class StoreOrderRequest extends FormRequest
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_email' => ['required', 'email', 'max:255'],
             'customer_phone' => ['nullable', 'string', 'max:50'],
-            'shipping_address' => ['required', 'string', 'max:2000'],
+            'delivery_method' => ['sometimes', 'string', Rule::in(Store::deliveryMethods())],
+            'shipping_address' => ['required_unless:delivery_method,'.Store::DELIVERY_PICKUP, 'nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['required', 'string', 'max:100'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'shipping_address.required_unless' => 'Please enter your delivery address.',
         ];
     }
 }

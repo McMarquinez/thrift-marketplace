@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Setting;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+/**
+ * Single place to read storefront identity and admin-editable settings.
+ *
+ * Admin → Settings keys understood here:
+ *   store_name, store_tagline, free_delivery_areas, pickup_location,
+ *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_url
+ */
+class Store
+{
+    public const DELIVERY_LOCAL = 'local_delivery';
+    public const DELIVERY_PICKUP = 'pickup';
+    public const DELIVERY_SHIPPING = 'shipping';
+
+    private const CACHE_BINDING = 'store.settings';
+
+    public static function setting(string $key, mixed $default = null): mixed
+    {
+        // Cached on the container so it lives for one request (and one test) only.
+        if (! app()->bound(self::CACHE_BINDING)) {
+            try {
+                $settings = Schema::hasTable('settings')
+                    ? Setting::query()->pluck('value', 'key')->all()
+                    : [];
+            } catch (Throwable) {
+                $settings = [];
+            }
+
+            app()->instance(self::CACHE_BINDING, $settings);
+        }
+
+        $value = app(self::CACHE_BINDING)[$key] ?? null;
+
+        return ($value === null || $value === '') ? $default : $value;
+    }
+
+    public static function flush(): void
+    {
+        app()->forgetInstance(self::CACHE_BINDING);
+    }
+
+    public static function name(): string
+    {
+        return (string) self::setting('store_name', config('store.name'));
+    }
+
+    public static function shippingFee(): float
+    {
+        $raw = self::setting('shipping_fee', 0);
+
+        return is_numeric($raw) ? max(0, (float) $raw) : 0.0;
+    }
+
+    /**
+     * Delivery fee charged for a delivery method. Local delivery and pickup are free.
+     */
+    public static function deliveryFee(string $method): float
+    {
+        return $method === self::DELIVERY_SHIPPING ? self::shippingFee() : 0.0;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function deliveryMethods(): array
+    {
+        return [self::DELIVERY_LOCAL, self::DELIVERY_PICKUP, self::DELIVERY_SHIPPING];
+    }
+
+    /**
+     * Everything the storefront views need, shared as `$store`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function viewData(): array
+    {
+        return [
+            'name' => self::name(),
+            'tagline' => (string) self::setting('store_tagline', config('store.tagline')),
+            'mark' => (string) config('store.short_mark'),
+            'freeDeliveryAreas' => (string) self::setting('free_delivery_areas', config('store.free_delivery_areas')),
+            'pickupLocation' => (string) self::setting('pickup_location', config('store.pickup_location')),
+            'contact' => (string) self::setting('store_contact', config('store.contact')),
+            'shippingFee' => self::shippingFee(),
+            'gcashNumber' => (string) self::setting('gcash_number', '09XXXXXXXXX'),
+            'gcashAccountName' => (string) self::setting('gcash_account_name', self::name()),
+            'gcashQrUrl' => self::setting('gcash_qr_url'),
+        ];
+    }
+}

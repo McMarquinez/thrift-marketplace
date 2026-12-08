@@ -1,109 +1,135 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>ThriftMarket Cart</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('storefront.partials.head', ['pageTitle' => 'Cart & checkout'])
 </head>
 <body class="storefront-body">
-<div id="cartPage" class="storefront-shell">
+<div id="cartPage" data-shipping-fee="{{ $store['shippingFee'] }}">
     @include('storefront.partials.nav')
 
-    <div class="cart-heading">
-        <h1 class="section-title">Your Cart</h1>
-        <p class="section-subtitle">Review your picks, then check out in a couple of steps.</p>
-    </div>
-
-    <section class="cart-layout">
-        <div class="cart-card">
-            <div class="cart-card-head">
-                <h2 class="cart-card-title">Items</h2>
-                <span id="cartItemCountLabel" class="cart-item-count-label"></span>
+    <main class="section section-tight">
+        <div class="container">
+            <div class="page-head">
+                <h1 class="page-title">Cart &amp; checkout</h1>
+                <p class="section-sub">Review your picks, choose delivery, and place your order.</p>
             </div>
-            <div id="cartEmptyState" class="state-card state-card-notice hidden">
-                <span>Your cart is empty. Your next favorite find is waiting in the shop.</span>
-                <a href="{{ route('storefront.home') }}#catalog" class="ghost-btn">Browse Products</a>
-            </div>
-            <div id="cartItems" class="cart-items"></div>
-        </div>
 
-        <aside class="summary-card summary-card-sticky">
-            <h2>Order Summary</h2>
-            <div class="summary-line"><span>Items</span><strong id="summaryItems">0</strong></div>
-            <div class="summary-line"><span>Subtotal</span><strong id="summarySubtotal">PHP 0.00</strong></div>
-            <div class="summary-line summary-line-total"><span>Total</span><strong id="summaryTotal">PHP 0.00</strong></div>
-            <p class="summary-note">Checkout uses manual GCash payment. Admin verifies payment before shipping — no card details needed.</p>
+            <div class="checkout-layout">
+                <div class="checkout-main">
+                    <section class="card" aria-labelledby="cartItemsTitle">
+                        <div class="card-head">
+                            <h2 id="cartItemsTitle" class="card-title">Your items</h2>
+                            <div class="card-head-actions">
+                                <span id="cartItemCountLabel" class="muted"></span>
+                                <button id="clearCartButton" type="button" class="link-btn">Clear cart</button>
+                            </div>
+                        </div>
+                        <div id="cartEmptyState" class="empty hidden">
+                            <p class="empty-title">Your cart is empty</p>
+                            <p class="muted">Great deals are waiting in the shop.</p>
+                            <a href="{{ route('storefront.home') }}#shop" class="btn btn-primary">Browse products</a>
+                        </div>
+                        <div id="cartItems" class="cart-items"></div>
+                    </section>
 
-            <details class="payment-instructions-details" open>
-                <summary>
-                    <strong>How to pay via GCash</strong>
-                </summary>
-                <div class="state-card payment-instructions">
-                    <p>Send to Number: <strong>{{ $gcashNumber }}</strong></p>
-                    <p>Account Name: <strong>{{ $gcashAccountName }}</strong></p>
-                    @if(!empty($gcashQrUrl))
-                        <img src="{{ $gcashQrUrl }}" alt="GCash QR" class="payment-qr">
-                    @else
-                        <p class="payment-qr-note">QR not uploaded yet. Please use the number above.</p>
-                    @endif
+                    <form id="checkoutForm" class="card checkout-form" novalidate>
+                        <h2 class="card-title">Delivery</h2>
+                        <fieldset class="option-group">
+                            <legend class="sr-only">Delivery method</legend>
+                            <label class="option-card">
+                                <input type="radio" name="delivery_method" value="local_delivery" checked>
+                                <span class="option-body">
+                                    <span class="option-title">Free local delivery <span class="pill pill-save">Free</span></span>
+                                    <span class="option-text">{{ $store['freeDeliveryAreas'] }}</span>
+                                </span>
+                            </label>
+                            <label class="option-card">
+                                <input type="radio" name="delivery_method" value="pickup">
+                                <span class="option-body">
+                                    <span class="option-title">Pick up <span class="pill pill-save">Free</span></span>
+                                    <span class="option-text">{{ $store['pickupLocation'] }}</span>
+                                </span>
+                            </label>
+                            <label class="option-card">
+                                <input type="radio" name="delivery_method" value="shipping">
+                                <span class="option-body">
+                                    <span class="option-title">Ship outside our area
+                                        <span class="pill">{{ $store['shippingFee'] > 0 ? '₱'.number_format($store['shippingFee'], 2) : 'Fee confirmed by message' }}</span>
+                                    </span>
+                                    <span class="option-text">We'll send it by courier to your address.</span>
+                                </span>
+                            </label>
+                        </fieldset>
+
+                        <h2 class="card-title">Your details</h2>
+                        <div class="form-grid">
+                            <label class="form-field" for="checkoutName">
+                                <span>Full name</span>
+                                <input id="checkoutName" name="customer_name" type="text" maxlength="255" autocomplete="name" value="{{ auth()->user()?->name }}" required>
+                            </label>
+
+                            <label class="form-field" for="checkoutPhone">
+                                <span>Mobile number <small>(for delivery)</small></span>
+                                <input id="checkoutPhone" name="customer_phone" type="tel" maxlength="50" autocomplete="tel" placeholder="09XX XXX XXXX">
+                            </label>
+
+                            <label class="form-field form-field-full" for="checkoutEmail">
+                                <span>Email</span>
+                                <input id="checkoutEmail" name="customer_email" type="email" maxlength="255" autocomplete="email" value="{{ auth()->user()?->email }}" required>
+                            </label>
+
+                            <label id="addressField" class="form-field form-field-full" for="checkoutAddress">
+                                <span>Delivery address</span>
+                                <textarea id="checkoutAddress" name="shipping_address" rows="2" maxlength="2000" autocomplete="street-address" placeholder="Block, lot, street, and landmark" required></textarea>
+                            </label>
+
+                            <label class="form-field form-field-full" for="checkoutNotes">
+                                <span>Notes <small>(optional)</small></span>
+                                <textarea id="checkoutNotes" name="notes" rows="2" maxlength="2000" placeholder="Preferred delivery time, gate color, etc."></textarea>
+                            </label>
+                        </div>
+
+                        <h2 class="card-title">Payment</h2>
+                        <div class="pay-box">
+                            <div class="pay-details">
+                                <p class="pay-method">GCash</p>
+                                <p>Send to <strong>{{ $store['gcashNumber'] }}</strong></p>
+                                <p>Account name <strong>{{ $store['gcashAccountName'] }}</strong></p>
+                                <p class="muted small">You can pay now or right after placing your order. We confirm every payment by hand.</p>
+                            </div>
+                            @if(!empty($store['gcashQrUrl']))
+                                <img src="{{ $store['gcashQrUrl'] }}" alt="GCash QR code" class="pay-qr">
+                            @endif
+                        </div>
+                        <input id="checkoutPaymentMethod" name="payment_method" type="hidden" value="gcash">
+
+                        <label class="form-field" for="checkoutReference">
+                            <span>GCash reference number <small>(optional, if you've already paid)</small></span>
+                            <input id="checkoutReference" name="gcash_reference" type="text" maxlength="255" inputmode="numeric" placeholder="e.g. 1234 567 890123">
+                        </label>
+                    </form>
                 </div>
-            </details>
 
-            <form id="checkoutForm" class="checkout-form">
-                <p class="form-section-label">Your details</p>
+                <aside class="checkout-aside">
+                    <div class="card summary-card">
+                        <h2 class="card-title">Order summary</h2>
+                        <dl class="summary-lines">
+                            <div class="summary-line"><dt>Retail value</dt><dd id="summaryRetail" class="strike">₱0</dd></div>
+                            <div class="summary-line"><dt>Subtotal (<span id="summaryItems">0</span> items)</dt><dd id="summarySubtotal">₱0</dd></div>
+                            <div class="summary-line"><dt>Delivery</dt><dd id="summaryDelivery">Free</dd></div>
+                            <div class="summary-line summary-total"><dt>Total</dt><dd id="summaryTotal">₱0</dd></div>
+                        </dl>
+                        <p id="summarySavings" class="savings-banner hidden"></p>
 
-                <label class="form-field" for="checkoutName">
-                    <span>Full Name</span>
-                    <input id="checkoutName" name="customer_name" type="text" maxlength="255" autocomplete="name" required>
-                </label>
+                        <div id="checkoutStatus" class="form-status hidden" role="status" aria-live="polite"></div>
 
-                <label class="form-field" for="checkoutEmail">
-                    <span>Email</span>
-                    <input id="checkoutEmail" name="customer_email" type="email" maxlength="255" autocomplete="email" required>
-                </label>
-
-                <label class="form-field" for="checkoutPhone">
-                    <span>Phone (Optional)</span>
-                    <input id="checkoutPhone" name="customer_phone" type="text" maxlength="50" autocomplete="tel">
-                </label>
-
-                <label class="form-field" for="checkoutAddress">
-                    <span>Shipping Address</span>
-                    <textarea id="checkoutAddress" name="shipping_address" rows="3" maxlength="2000" autocomplete="street-address" required></textarea>
-                </label>
-
-                <p class="form-section-label">Payment</p>
-
-                <label class="form-field" for="checkoutPaymentMethod">
-                    <span>Payment Method</span>
-                    <input id="checkoutPaymentMethodLabel" type="text" value="GCash (Manual Verification)" disabled>
-                    <input id="checkoutPaymentMethod" name="payment_method" type="hidden" value="gcash">
-                </label>
-
-                <label class="form-field" for="checkoutReference">
-                    <span>GCash Reference Number (Optional)</span>
-                    <input id="checkoutReference" name="gcash_reference" type="text" maxlength="255" placeholder="Example: 1234567890">
-                </label>
-
-                <label class="form-field" for="checkoutNotes">
-                    <span>Notes (Optional)</span>
-                    <textarea id="checkoutNotes" name="notes" rows="2" maxlength="2000"></textarea>
-                </label>
-
-                <div id="checkoutStatus" class="form-status hidden" role="status" aria-live="polite"></div>
-
-                <button id="checkoutButton" type="submit" class="primary-btn wide" disabled>Place Order</button>
-                <p class="checkout-reassurance">You'll get an order confirmation and tracking link right after this step.</p>
-            </form>
-
-            <button id="clearCartButton" type="button" class="ghost-btn wide">Clear Cart</button>
-        </aside>
-    </section>
+                        <button id="checkoutButton" type="submit" form="checkoutForm" class="btn btn-primary btn-lg btn-block" disabled>Place order</button>
+                        <p class="fine-print">Final prices and stock are confirmed when you place the order. You'll get an order number to track it.</p>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </main>
 
     @include('storefront.partials.footer')
 </div>

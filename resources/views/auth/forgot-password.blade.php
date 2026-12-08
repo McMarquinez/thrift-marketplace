@@ -1,19 +1,13 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Forgot Password | ThriftMarket</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('storefront.partials.head', ['pageTitle' => 'Forgot password'])
 </head>
 <body class="storefront-body">
 <div class="storefront-shell auth-shell">
     <div class="auth-layout">
         <aside class="auth-brand-panel" aria-label="Password reset help">
+            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><span>{{ $store['name'] }}</span></a>
             <p class="auth-kicker">ACCOUNT RECOVERY</p>
             <h2>Let's get you back in.</h2>
             <p>Enter the email on your account and we'll send a secure link to set a new password.</p>

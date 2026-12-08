@@ -1,37 +1,39 @@
 <footer class="site-footer">
-    <div class="footer-grid">
+    <div class="container footer-grid">
         <div class="footer-brand">
-            <span class="brand-mark">TM</span>
-            <div>
-                <p class="brand-title">THRIFTMARKET</p>
-                <p class="brand-sub">One-off thrift finds, honestly described.</p>
-            </div>
+            <a href="{{ route('storefront.home') }}" class="brand brand-light">
+                <span class="brand-mark" aria-hidden="true"><x-brand-mark /></span>
+                <span class="brand-name">{{ $store['name'] }}</span>
+            </a>
+            <p class="footer-text">Products sent to us for review videos, passed on to neighbors at a fraction of the store price instead of sitting in a storage box.</p>
         </div>
 
         <div class="footer-col">
             <p class="footer-heading">Shop</p>
-            <a href="{{ route('storefront.home') }}#catalog">All Products</a>
-            <a href="{{ route('storefront.home') }}#categories">Categories</a>
-            <a href="{{ route('storefront.home') }}#newDrops">New Drops</a>
+            <a href="{{ route('storefront.home') }}#shop">All products</a>
+            <a href="{{ route('storefront.home') }}#how-it-works">How it works</a>
+            <a href="{{ route('storefront.home') }}#faq">FAQ</a>
         </div>
 
         <div class="footer-col">
-            <p class="footer-heading">Orders</p>
-            <a href="{{ route('storefront.cart') }}">Cart</a>
-            <a href="{{ route('storefront.track') }}">Track Order</a>
+            <p class="footer-heading">Your orders</p>
+            <a href="{{ route('storefront.cart') }}">Cart &amp; checkout</a>
+            <a href="{{ route('storefront.track') }}">Track an order</a>
         </div>
 
         <div class="footer-col">
-            <p class="footer-heading">Good to know</p>
-            <p class="footer-text">Every piece is checked for condition before listing. Payments are verified by hand, so orders are usually confirmed within a few hours.</p>
+            <p class="footer-heading">Delivery</p>
+            <p class="footer-text">Free delivery: {{ $store['freeDeliveryAreas'] }}.</p>
+            @if($store['contact'] !== '')
+                <p class="footer-text">Questions? {{ $store['contact'] }}</p>
+            @endif
         </div>
     </div>
 
-    <div class="footer-bottom">
-        <p>&copy; {{ date('Y') }} ThriftMarket. Every item is one-of-a-kind — once it's gone, it's gone.</p>
-        <div class="footer-badges">
-            <span class="footer-badge">Secure Checkout</span>
-            <span class="footer-badge">Manually Verified Payments</span>
-        </div>
+    <div class="container footer-bottom">
+        <p>&copy; {{ date('Y') }} {{ $store['name'] }}. Payments are checked by hand before anything ships.</p>
+        <p class="footer-note">Retail prices are the brand's typical store or online price at time of listing.</p>
     </div>
 </footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

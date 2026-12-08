@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Requests\ProductRequest;
+use App\Services\ProductPhotoService;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
 use Backpack\CRUD\app\Library\CrudPanel\CrudPanelFacade as CRUD;
 
@@ -14,8 +15,8 @@ use Backpack\CRUD\app\Library\CrudPanel\CrudPanelFacade as CRUD;
 class ProductCrudController extends CrudController
 {
     use \Backpack\CRUD\app\Http\Controllers\Operations\ListOperation;
-    use \Backpack\CRUD\app\Http\Controllers\Operations\CreateOperation;
-    use \Backpack\CRUD\app\Http\Controllers\Operations\UpdateOperation;
+    use \Backpack\CRUD\app\Http\Controllers\Operations\CreateOperation { store as traitStore; }
+    use \Backpack\CRUD\app\Http\Controllers\Operations\UpdateOperation { update as traitUpdate; }
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation;
 
@@ -40,7 +41,21 @@ class ProductCrudController extends CrudController
     protected function setupListOperation()
     {
         CRUD::addClause('withReservedQuantity');
+        CRUD::addClause('with', 'images');
 
+        CRUD::addColumn([
+            'name' => 'photo',
+            'label' => 'Photo',
+            'type' => 'closure',
+            'escaped' => false,
+            'function' => function ($entry) {
+                $url = $entry->coverImageUrl();
+
+                return $url
+                    ? '<img src="'.e($url).'" alt="" class="admin-thumb" loading="lazy">'
+                    : '<span class="admin-thumb admin-thumb-empty" title="No photo yet"><i class="la la-camera"></i></span>';
+            },
+        ]);
         CRUD::column('sku');
         CRUD::column('name');
         CRUD::addColumn([
@@ -59,7 +74,15 @@ class ProductCrudController extends CrudController
             'model' => \App\Models\Brand::class,
             'attribute' => 'name',
         ]);
-        CRUD::column('price')->type('number')->prefix('PHP ')->decimals(2);
+        CRUD::column('compare_at_price')->type('number')->label('Retail price')->prefix('PHP ')->decimals(2);
+        CRUD::column('price')->type('number')->label('Our price')->prefix('PHP ')->decimals(2);
+        CRUD::addColumn([
+            'name' => 'savings_percent',
+            'label' => 'Savings',
+            'type' => 'model_function',
+            'function_name' => 'savingsPercent',
+            'suffix' => '%',
+        ]);
         CRUD::column('stock_quantity')->type('number')->label('Stock');
         CRUD::addColumn([
             'name' => 'reserved_quantity',
@@ -90,19 +113,32 @@ class ProductCrudController extends CrudController
         CRUD::field('sku')->hint('Unique inventory identifier. Example: TS-000001');
         CRUD::field('name');
         CRUD::field('slug')->hint('URL slug. Example: vintage-denim-jacket');
+        CRUD::addField([
+            'name' => 'product_photos',
+            'label' => 'Photos',
+            'type' => 'product_photos',
+            'upload' => true,
+            'hint' => 'The cover photo is what buyers see in the shop. Clear, well-lit photos sell faster.',
+        ]);
         CRUD::field('short_description')->type('textarea');
         CRUD::field('description')->type('textarea');
-        CRUD::field('price')->type('number')->attributes(['step' => '0.01', 'min' => 0]);
-        CRUD::field('compare_at_price')->type('number')->attributes(['step' => '0.01', 'min' => 0]);
-        CRUD::field('cost_price')->type('number')->attributes(['step' => '0.01', 'min' => 0]);
-        CRUD::field('stock_quantity')->type('number')->attributes(['step' => 1, 'min' => 0]);
-        CRUD::field('condition')->type('select_from_array')->options([
-            'new' => 'new',
-            'like_new' => 'like_new',
-            'very_good' => 'very_good',
-            'good' => 'good',
-            'fair' => 'fair',
-        ]);
+        CRUD::field('compare_at_price')->type('number')->label('Original retail price')
+            ->prefix('PHP')
+            ->attributes(['step' => '0.01', 'min' => 0])
+            ->hint('What this costs in stores or online. Shown crossed out so buyers see how much they save.')
+            ->wrapper(['class' => 'form-group col-md-6']);
+        CRUD::field('price')->type('number')->label('Our price (selling price)')
+            ->prefix('PHP')
+            ->attributes(['step' => '0.01', 'min' => 0])
+            ->hint('What the buyer pays. Promotions and discounts will be applied on top of this later.')
+            ->wrapper(['class' => 'form-group col-md-6']);
+        CRUD::field('cost_price')->type('number')->label('Cost (internal, optional)')
+            ->prefix('PHP')
+            ->attributes(['step' => '0.01', 'min' => 0])
+            ->hint('Never shown to buyers. Free samples can be left at 0.');
+        CRUD::field('stock_quantity')->type('number')->label('Units in stock')->attributes(['step' => 1, 'min' => 0]);
+        CRUD::field('condition')->type('select_from_array')->options(\App\Models\Product::CONDITIONS)
+            ->hint('Be honest here — it is what builds trust with neighbors.');
         CRUD::field('status')->type('select_from_array')->options([
             'draft' => 'draft',
             'published' => 'published',
@@ -135,5 +171,41 @@ class ProductCrudController extends CrudController
     protected function setupUpdateOperation()
     {
         $this->setupCreateOperation();
+    }
+
+    public function store()
+    {
+        $response = $this->traitStore();
+        $this->syncPhotos();
+
+        return $response;
+    }
+
+    public function update()
+    {
+        $response = $this->traitUpdate();
+        $this->syncPhotos();
+
+        return $response;
+    }
+
+    /**
+     * Photos live in their own table, so they are saved right after the product.
+     */
+    private function syncPhotos(): void
+    {
+        $product = $this->crud->entry;
+        if (! $product) {
+            return;
+        }
+
+        $request = $this->crud->getRequest();
+
+        app(ProductPhotoService::class)->sync(
+            $product,
+            (array) $request->file('new_photos', []),
+            (array) $request->input('remove_photos', []),
+            $request->input('cover_photo'),
+        );
     }
 }

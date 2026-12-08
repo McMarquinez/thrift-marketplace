@@ -1,12 +1,28 @@
-# Thrift Marketplace
+# Findora
 
-A modern, full-stack marketplace for selling curated thrift, secondhand, sample, surplus, and one-of-a-kind products online.
+A neighborhood marketplace for brand-new creator samples — products sent to us for review videos, sold to neighbors well below retail instead of sitting in a storage box.
 
 > **Status:** 🚧 MVP — Active Development
 
 ## Overview
 
-Thrift Marketplace is an e-commerce platform designed around the unique challenges of selling thrift and limited-quantity products.
+Every listing shows the **original retail price** next to **our price**, so buyers see exactly how much they save. Neighbors nearby get **free local delivery** (or free pickup); orders outside the area can be shipped for a fee.
+
+The brand name, tagline, free-delivery areas and pickup location are configurable — see `config/store.php` and the `STORE_*` variables in `.env.example`, or override them in Admin → Settings.
+
+### Pricing model
+
+| Field (admin) | Column | Shown to buyers |
+|---|---|---|
+| Original retail price | `compare_at_price` | Crossed out, with "You save ₱X" and a −% badge |
+| Our price (selling price) | `price` | The price they pay |
+| Cost (internal) | `cost_price` | Never |
+
+Promotions/discounts are intentionally separate and will apply on top of "our price" (the `orders.discount_amount` column is already reserved for this).
+
+### Delivery methods
+
+`local_delivery` (free), `pickup` (free, no address needed), `shipping` (charges the `shipping_fee` setting).
 
 Unlike traditional e-commerce stores where products can usually be restocked, thrift marketplaces often deal with:
 

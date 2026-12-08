@@ -21,6 +21,17 @@ class Product extends Model
     public const STATUS_PUBLISHED = 'published';
     public const STATUS_ARCHIVED = 'archived';
 
+    /**
+     * Customer-facing labels. Keys are stored in the database.
+     */
+    public const CONDITIONS = [
+        'new' => 'Sealed / brand new',
+        'like_new' => 'Opened, never used',
+        'very_good' => 'Tried once for review',
+        'good' => 'Lightly used',
+        'fair' => 'Used, with flaws noted',
+    ];
+
     protected $fillable = [
         'sku',
         'name',
@@ -47,6 +58,35 @@ class Product extends Model
         ];
     }
 
+    public function conditionLabel(): string
+    {
+        return self::CONDITIONS[$this->condition] ?? ucfirst(str_replace('_', ' ', (string) $this->condition));
+    }
+
+    /**
+     * Original retail price, only when it is actually higher than our price.
+     */
+    public function retailPrice(): ?float
+    {
+        $retail = $this->compare_at_price !== null ? (float) $this->compare_at_price : null;
+
+        return ($retail !== null && $retail > (float) $this->price) ? $retail : null;
+    }
+
+    public function savingsAmount(): float
+    {
+        $retail = $this->retailPrice();
+
+        return $retail === null ? 0.0 : round($retail - (float) $this->price, 2);
+    }
+
+    public function savingsPercent(): int
+    {
+        $retail = $this->retailPrice();
+
+        return $retail === null || $retail <= 0 ? 0 : (int) floor(($retail - (float) $this->price) / $retail * 100);
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -59,7 +99,18 @@ class Product extends Model
 
     public function images(): HasMany
     {
-        return $this->hasMany(ProductImage::class);
+        return $this->hasMany(ProductImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Public URL of the cover photo (the primary one, else the first), or null.
+     */
+    public function coverImageUrl(): ?string
+    {
+        $images = $this->relationLoaded('images') ? $this->images : $this->images()->get();
+        $cover = $images->firstWhere('is_primary', true) ?? $images->first();
+
+        return $cover ? ProductImage::urlFor($cover->path) : null;
     }
 
     public function orderItems(): HasMany
@@ -82,20 +133,38 @@ class Product extends Model
         return $query->where('status', self::STATUS_ARCHIVED);
     }
 
+    /**
+     * Units held by unexpired pending-payment orders, correlated to products.id.
+     */
+    private static function reservedQuantitySubquery(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('order_items')
+            ->selectRaw('COALESCE(SUM(order_items.quantity), 0)')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereColumn('order_items.product_id', 'products.id')
+            ->where('orders.status', Order::STATUS_PENDING_PAYMENT)
+            ->where(function ($subQuery) {
+                $subQuery
+                    ->whereNull('orders.expires_at')
+                    ->orWhere('orders.expires_at', '>', now());
+            });
+    }
+
     public function scopeWithReservedQuantity(Builder $query): Builder
     {
         return $query->addSelect([
-            'reserved_quantity' => DB::table('order_items')
-                ->selectRaw('COALESCE(SUM(order_items.quantity), 0)')
-                ->join('orders', 'orders.id', '=', 'order_items.order_id')
-                ->whereColumn('order_items.product_id', 'products.id')
-                ->where('orders.status', Order::STATUS_PENDING_PAYMENT)
-                ->where(function ($subQuery) {
-                    $subQuery
-                        ->whereNull('orders.expires_at')
-                        ->orWhere('orders.expires_at', '>', now());
-                }),
+            'reserved_quantity' => self::reservedQuantitySubquery(),
         ]);
+    }
+
+    /**
+     * Only products with at least one unit not reserved by a pending order.
+     */
+    public function scopeAvailable(Builder $query): Builder
+    {
+        $reserved = self::reservedQuantitySubquery();
+
+        return $query->whereRaw('products.stock_quantity > ('.$reserved->toSql().')', $reserved->getBindings());
     }
 
     public function loadReservedQuantity(): self

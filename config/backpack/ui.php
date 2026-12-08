@@ -18,8 +18,8 @@ return [
     // and choosing that view_namespace instead of the default one. Backpack will load a file from there
     // if it exists, otherwise it will load it from the fallback namespace.
 
-    'view_namespace' => 'backpack.theme-coreuiv2::',
-    'view_namespace_fallback' => 'backpack.theme-coreuiv2::',
+    'view_namespace' => 'backpack.theme-tabler::',
+    'view_namespace_fallback' => 'backpack.theme-tabler::',
 
     /*
     |--------------------------------------------------------------------------
@@ -46,7 +46,7 @@ return [
     // ----
 
     // Project name - shown in the window title
-    'project_name' => 'Backpack Admin Panel',
+    'project_name' => env('STORE_NAME', 'Findora').' Admin',
 
     // Content of the HTML meta robots tag to prevent indexing and link following
     'meta_robots_content' => 'noindex, nofollow',
@@ -63,7 +63,7 @@ return [
     'home_link' => '',
 
     // Menu logo. You can replace this with an <img> tag if you have a logo.
-    'project_logo' => '<b>Back</b>pack',
+    'project_logo' => '<span class="admin-brand"><span class="admin-brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" style="fill:var(--mark-bg,#0f5c47)"/><circle cx="21" cy="21" r="10.25" fill="none" style="stroke:var(--mark-fg,#fff)" stroke-width="4.5"/><path d="M28.6 28.6 36 36" fill="none" style="stroke:var(--mark-fg,#fff)" stroke-width="5.5" stroke-linecap="round"/><path d="M21 15.6c.55 3.4 2 4.85 5.4 5.4-3.4.55-4.85 2-5.4 5.4-.55-3.4-2-4.85-5.4-5.4 3.4-.55 4.85-2 5.4-5.4Z" style="fill:var(--mark-spark,#fb923c)"/></svg></span><span>'.e(env('STORE_NAME', 'Findora')).'</span></span>',
 
     // Show / hide breadcrumbs on admin panel pages.
     'breadcrumbs' => true,
@@ -73,13 +73,13 @@ return [
     // ------
 
     // Developer or company name. Shown in footer.
-    'developer_name' => 'Cristian Tabacitu',
+    'developer_name' => false,
 
     // Developer website. Link in footer. Type false if you want to hide it.
-    'developer_link' => 'http://tabacitu.ro',
+    'developer_link' => false,
 
     // Show powered by Laravel Backpack in the footer? true/false
-    'show_powered_by' => true,
+    'show_powered_by' => false,
 
     // ---------
     // DASHBOARD

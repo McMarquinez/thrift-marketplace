@@ -19,6 +19,7 @@ class OrderResource extends JsonResource
             'status' => $this->status,
             'payment_status' => $this->payment_status,
             'shipping_status' => $this->shipping_status,
+            'delivery_method' => $this->delivery_method,
             'customer' => [
                 'name' => $this->customer_name,
                 'email' => $this->customer_email,

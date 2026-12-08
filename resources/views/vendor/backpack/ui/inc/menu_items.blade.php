@@ -3,7 +3,6 @@
 
 <li class="nav-title">Catalog</li>
 <x-backpack::menu-item title="Products" icon="la la-cube" :link="backpack_url('product')" />
-<x-backpack::menu-item title="Product Images" icon="la la-image" :link="backpack_url('product-image')" />
 <x-backpack::menu-item title="Categories" icon="la la-tags" :link="backpack_url('category')" />
 <x-backpack::menu-item title="Brands" icon="la la-certificate" :link="backpack_url('brand')" />
 

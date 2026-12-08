@@ -2,38 +2,27 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 
+/**
+ * Guards the Backpack admin panel.
+ *
+ * Storefront customers and admins share the `users` table, so being logged in
+ * is NOT enough: the account must have `is_admin = true`.
+ * Grant access with: php artisan admin:grant someone@example.com
+ */
 class CheckIfAdmin
 {
     /**
-     * Checked that the logged in user is an administrator.
-     *
-     * --------------
-     * VERY IMPORTANT
-     * --------------
-     * If you have both regular users and admins inside the same table, change
-     * the contents of this method to check that the logged in user
-     * is an admin, and not a regular user.
-     *
-     * Additionally, in Laravel 7+, you should change app/Providers/RouteServiceProvider::HOME
-     * which defines the route where a logged in user (but not admin) gets redirected
-     * when trying to access an admin route. By default it's '/home' but Backpack
-     * does not have a '/home' route, use something you've built for your users
-     * (again - users, not admins).
-     *
      * @param  \Illuminate\Contracts\Auth\Authenticatable|null  $user
-     * @return bool
      */
-    private function checkIfUserIsAdmin($user)
+    private function checkIfUserIsAdmin($user): bool
     {
-        // return ($user->is_admin == 1);
-        return true;
+        return $user instanceof User && $user->isAdmin();
     }
 
     /**
-     * Answer to unauthorized access request.
-     *
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response|\Illuminate\Http\RedirectResponse
      */
@@ -41,16 +30,13 @@ class CheckIfAdmin
     {
         if ($request->ajax() || $request->wantsJson()) {
             return response(trans('backpack::base.unauthorized'), 401);
-        } else {
-            return redirect()->guest(backpack_url('login'));
         }
+
+        return redirect()->guest(backpack_url('login'));
     }
 
     /**
-     * Handle an incoming request.
-     *
      * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure  $next
      * @return mixed
      */
     public function handle($request, Closure $next)
@@ -60,7 +46,17 @@ class CheckIfAdmin
         }
 
         if (! $this->checkIfUserIsAdmin(backpack_user())) {
-            return $this->respondToUnauthorizedRequest($request);
+            if ($request->ajax() || $request->wantsJson()) {
+                return response(trans('backpack::base.unauthorized'), 403);
+            }
+
+            // Sign the non-admin out of the admin guard only (their storefront
+            // session is untouched), otherwise the guest-only admin login page
+            // would bounce them straight back here in a loop.
+            backpack_auth()->logout();
+
+            return redirect()->guest(backpack_url('login'))
+                ->withErrors(['email' => 'This account does not have admin access.']);
         }
 
         return $next($request);

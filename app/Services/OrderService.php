@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Support\Store;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
@@ -55,7 +56,12 @@ class OrderService
                 ];
             }
 
-            $shippingFee = $this->getNumericSetting('shipping_fee', 0);
+            $deliveryMethod = (string) ($payload['delivery_method'] ?? Store::DELIVERY_SHIPPING);
+            $shippingFee = Store::deliveryFee($deliveryMethod);
+            $shippingAddress = trim((string) ($payload['shipping_address'] ?? ''));
+            if ($shippingAddress === '' && $deliveryMethod === Store::DELIVERY_PICKUP) {
+                $shippingAddress = 'Pickup';
+            }
             $discountAmount = 0.0;
             $total = max(0, round($subtotal + $shippingFee - $discountAmount, 2));
 
@@ -71,10 +77,11 @@ class OrderService
                 'total' => round($total, 2),
                 'payment_status' => Payment::STATUS_PENDING,
                 'shipping_status' => 'pending',
+                'delivery_method' => $deliveryMethod,
                 'customer_name' => $payload['customer_name'],
                 'customer_email' => $payload['customer_email'],
                 'customer_phone' => $payload['customer_phone'] ?? null,
-                'shipping_address' => $payload['shipping_address'],
+                'shipping_address' => $shippingAddress,
                 'notes' => $payload['notes'] ?? null,
                 'expires_at' => now()->addMinutes((int) $this->getNumericSetting('payment_window_minutes', 30)),
             ]);
@@ -213,8 +220,12 @@ class OrderService
         $attributes = [
             'name' => $payload['customer_name'],
             'phone' => $payload['customer_phone'] ?? null,
-            'address_line_1' => $payload['shipping_address'],
         ];
+
+        // Pickup orders have no address; keep whatever we already have on file.
+        if (! empty($payload['shipping_address'])) {
+            $attributes['address_line_1'] = $payload['shipping_address'];
+        }
 
         return Customer::query()->updateOrCreate(
             ['email' => $email],
@@ -225,7 +236,7 @@ class OrderService
     private function generateOrderNumber(): string
     {
         do {
-            $orderNumber = 'TM-' . now()->format('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+            $orderNumber = config('store.order_prefix', 'FND') . '-' . now()->format('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
         } while (Order::query()->where('order_number', $orderNumber)->exists());
 
         return $orderNumber;

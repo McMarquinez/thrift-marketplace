@@ -1,22 +1,16 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Login | ThriftMarket</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('storefront.partials.head', ['pageTitle' => 'Log in'])
 </head>
 <body class="storefront-body">
 <div class="storefront-shell auth-shell">
     <div class="auth-layout">
         <aside class="auth-brand-panel" aria-label="Why create an account">
-            <p class="auth-kicker">THRIFTMARKET ACCESS</p>
+            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><span>{{ $store['name'] }}</span></a>
+            <p class="auth-kicker">YOUR ACCOUNT</p>
             <h2>Shop faster with your account.</h2>
-            <p>Sign in to keep checkout smooth and secure every time you buy curated drops.</p>
+            <p>Sign in to check out, keep your delivery details handy, and follow your orders.</p>
             <ul class="auth-benefits">
                 <li>Faster checkout details</li>
                 <li>Easy access to order tracking</li>
@@ -82,7 +76,7 @@
             </form>
 
             <p class="auth-footer-text">
-                New to ThriftMarket?
+                New to {{ $store['name'] }}?
                 <a href="{{ route('register', ['redirect' => $redirect ?? request('redirect', '')]) }}" class="auth-inline-link">Create account</a>
             </p>
         </section>

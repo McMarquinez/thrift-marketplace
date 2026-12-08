@@ -41,7 +41,12 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Root-relative on purpose: the admin theme (Basset) and product
+            // images load from here, and an absolute APP_URL breaks them
+            // whenever the site is opened on another host or port
+            // (e.g. `php artisan serve` on :8000, or a phone on the LAN IP).
+            // Set PUBLIC_STORAGE_URL to a full URL only if files live on a CDN.
+            'url' => env('PUBLIC_STORAGE_URL', '/storage'),
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

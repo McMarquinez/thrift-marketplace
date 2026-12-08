@@ -1,729 +1,829 @@
 import './bootstrap';
 
-const formatMoney = (value) => {
-    const amount = Number(value || 0);
-    return new Intl.NumberFormat('en-PH', {
+/* ------------------------------------------------------------------ *
+ * Shared helpers
+ * ------------------------------------------------------------------ */
+
+const CART_KEY = 'tm_cart';
+
+const formatMoney = (value) =>
+    new Intl.NumberFormat('en-PH', {
         style: 'currency',
         currency: 'PHP',
         minimumFractionDigits: 0,
         maximumFractionDigits: 2,
-    }).format(amount);
-};
+    }).format(Number(value || 0));
 
-const getCartStorage = () => {
+const escapeHtml = (value) =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+const getCart = () => {
     try {
-        const value = localStorage.getItem('tm_cart');
-        return value ? JSON.parse(value) : [];
+        const value = localStorage.getItem(CART_KEY);
+        const parsed = value ? JSON.parse(value) : [];
+        return Array.isArray(parsed) ? parsed : [];
     } catch {
         return [];
     }
 };
 
-const saveCartStorage = (cart) => {
-    localStorage.setItem('tm_cart', JSON.stringify(cart));
+const saveCart = (cart) => {
+    try {
+        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    } catch {
+        /* storage unavailable: cart lives for this page only */
+    }
+};
+
+const cartQuantity = (cart) => cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+
+const updateCartBadge = (cart = getCart()) => {
+    const badge = document.getElementById('cartCount');
+    if (!badge) return;
+    const count = cartQuantity(cart);
+    badge.textContent = String(count);
+    badge.dataset.count = String(count);
 };
 
 const getCsrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-const getImagePath = (product) => {
-    const rawPath = product?.primary_image?.path || product?.images?.[0]?.path || '';
-    if (!rawPath) return '';
-    if (rawPath.startsWith('http://') || rawPath.startsWith('https://') || rawPath.startsWith('/')) {
-        return rawPath;
-    }
-    return `/storage/${rawPath}`;
+const resolveImage = (path) => {
+    if (!path) return '';
+    if (/^(https?:)?\/\//.test(path) || path.startsWith('/') || path.startsWith('data:')) return path;
+    return `/storage/${path}`;
 };
+
+const productImage = (product) => resolveImage(product?.primary_image?.path || product?.images?.[0]?.path || '');
+
+let toastTimer;
+const showToast = (html) => {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.innerHTML = html;
+    toast.hidden = false;
+    requestAnimationFrame(() => toast.classList.add('show'));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => { toast.hidden = true; }, 250);
+    }, 3200);
+};
+
+const placeholderMarkup = (name) => `
+    <div class="img-placeholder" aria-hidden="true">
+        <span>${escapeHtml(String(name || '?').trim().charAt(0).toUpperCase())}</span>
+    </div>
+`;
+
+const priceBlock = (product, { size = '' } = {}) => {
+    const retail = Number(product.retail_price || 0);
+    const savings = Number(product.savings_amount || 0);
+    return `
+        <div class="price ${size}">
+            <span class="price-now">${formatMoney(product.price)}</span>
+            ${retail > 0 ? `<span class="price-was"><span class="sr-only">Retail price </span>${formatMoney(retail)}</span>` : ''}
+        </div>
+        ${savings > 0 ? `<p class="price-save">You save ${formatMoney(savings)}</p>` : ''}
+    `;
+};
+
+const stockLabel = (qty) => {
+    if (qty <= 0) return '<span class="stock stock-out">Sold out</span>';
+    if (qty === 1) return '<span class="stock stock-low">Only 1 left</span>';
+    if (qty <= 3) return `<span class="stock stock-low">Only ${qty} left</span>`;
+    return `<span class="stock stock-ok">${qty} in stock</span>`;
+};
+
+const humanize = (value) => String(value || '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+
+/* Password show/hide on auth pages */
+document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const input = document.querySelector(button.getAttribute('data-toggle-password') || '');
+        if (!(input instanceof HTMLInputElement)) return;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        button.textContent = isPassword ? (button.dataset.labelHide || 'Hide') : (button.dataset.labelShow || 'Show');
+        button.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
+    });
+});
+
+updateCartBadge();
+
+/* ------------------------------------------------------------------ *
+ * Home / catalog
+ * ------------------------------------------------------------------ */
 
 const storefrontApp = document.getElementById('storefrontApp');
-const cartPage = document.getElementById('cartPage');
-const confirmationPage = document.getElementById('confirmationPage');
-const trackOrderPage = document.getElementById('trackOrderPage');
-
-const initPasswordToggles = () => {
-    document.querySelectorAll('[data-toggle-password]').forEach((button) => {
-        button.addEventListener('click', () => {
-            const selector = button.getAttribute('data-toggle-password');
-            if (!selector) return;
-
-            const input = document.querySelector(selector);
-            if (!(input instanceof HTMLInputElement)) return;
-
-            const showLabel = button.getAttribute('data-label-show') || 'Show';
-            const hideLabel = button.getAttribute('data-label-hide') || 'Hide';
-            const isPassword = input.type === 'password';
-
-            input.type = isPassword ? 'text' : 'password';
-            button.textContent = isPassword ? hideLabel : showLabel;
-            button.setAttribute('aria-pressed', isPassword ? 'true' : 'false');
-        });
-    });
-};
-
-initPasswordToggles();
 
 if (storefrontApp) {
     const isAuthenticated = storefrontApp.dataset.authenticated === '1';
     const loginUrl = storefrontApp.dataset.loginUrl || '/login';
+    const cartUrl = storefrontApp.dataset.cartUrl || '/cart';
 
     const state = {
         products: [],
         categories: [],
-        cart: getCartStorage(),
+        cart: getCart(),
         loading: true,
-        error: false,
-        query: {
-            search: '',
-            categoryId: '',
-            sort: 'latest',
-            availableOnly: false,
-            page: 1,
-            perPage: 24,
-        },
-        pagination: {
-            currentPage: 1,
-            lastPage: 1,
-            from: 0,
-            to: 0,
-            total: 0,
-        },
-        featured: [],
+        query: { search: '', categoryId: '', sort: 'savings', availableOnly: false, page: 1, perPage: 24 },
+        pagination: { currentPage: 1, lastPage: 1, total: 0 },
+        known: new Map(),
     };
 
     const refs = {
-        cartCount: document.getElementById('cartCount'),
-        errorState: document.getElementById('errorState'),
-        emptyState: document.getElementById('emptyState'),
-        productGrid: document.getElementById('productGrid'),
-        categoryGrid: document.getElementById('categoryGrid'),
-        categorySelect: document.getElementById('categorySelect'),
-        searchInput: document.getElementById('searchInput'),
-        sortSelect: document.getElementById('sortSelect'),
-        availabilityToggle: document.getElementById('availabilityToggle'),
-        resultsMeta: document.getElementById('resultsMeta'),
-        loadMoreButton: document.getElementById('loadMoreButton'),
-        retryLoadButton: document.getElementById('retryLoadButton'),
-        resetFiltersButton: document.getElementById('resetFiltersButton'),
-        editorialLarge: document.getElementById('editorialLarge'),
-        editorialSmallA: document.getElementById('editorialSmallA'),
-        editorialSmallB: document.getElementById('editorialSmallB'),
+        grid: document.getElementById('productGrid'),
+        chips: document.getElementById('categoryChips'),
+        search: document.getElementById('searchInput'),
+        sort: document.getElementById('sortSelect'),
+        available: document.getElementById('availabilityToggle'),
+        meta: document.getElementById('resultsMeta'),
+        loadMore: document.getElementById('loadMoreButton'),
+        error: document.getElementById('errorState'),
+        empty: document.getElementById('emptyState'),
+        retry: document.getElementById('retryLoadButton'),
+        reset: document.getElementById('resetFiltersButton'),
+        spotlight: document.getElementById('spotlightCard'),
+        dialog: document.getElementById('productDialog'),
+        dialogBody: document.getElementById('productDialogBody'),
     };
 
+    const remember = (items) => items.forEach((p) => state.known.set(Number(p.id), p));
+
     const skeletonCard = () => `
-        <div class="discovery-card discovery-skeleton" aria-hidden="true">
-            <div class="discovery-image skeleton-block"></div>
-            <div class="discovery-content">
+        <div class="product-card is-skeleton" aria-hidden="true">
+            <div class="product-media skeleton-block"></div>
+            <div class="product-body">
                 <span class="skeleton-line skeleton-line-sm"></span>
                 <span class="skeleton-line skeleton-line-lg"></span>
                 <span class="skeleton-line skeleton-line-md"></span>
             </div>
-        </div>
-    `;
-
-    let searchDebounce;
-
-    const setLoading = (isLoading, { append = false } = {}) => {
-        state.loading = isLoading;
-        refs.loadMoreButton.disabled = isLoading;
-
-        if (isLoading && !append) {
-            refs.emptyState.classList.add('hidden');
-            refs.errorState.classList.add('hidden');
-            refs.productGrid.innerHTML = Array.from({ length: 8 }, skeletonCard).join('');
-        }
-    };
-
-    const setError = (isError) => {
-        state.error = isError;
-        refs.errorState.classList.toggle('hidden', !isError);
-    };
-
-    const updateCartCount = () => {
-        const totalItems = state.cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-        refs.cartCount.textContent = String(totalItems);
-    };
-
-    const buildQueryString = () => {
-        const params = new URLSearchParams();
-        params.set('sort', state.query.sort);
-        params.set('page', String(state.query.page));
-        params.set('per_page', String(state.query.perPage));
-
-        if (state.query.search) params.set('search', state.query.search);
-        if (state.query.categoryId) params.set('category_id', state.query.categoryId);
-        if (state.query.availableOnly) params.set('available_only', '1');
-
-        return params.toString();
-    };
+        </div>`;
 
     const productCard = (product) => {
-        const availableQty = Number(product.available_quantity || 0);
-        const stockClass = availableQty > 0 ? 'stock-ok' : 'stock-low';
-        const stockText = availableQty > 0 ? `${availableQty} left` : 'Out of stock';
-        const imagePath = getImagePath(product);
+        const qty = Number(product.available_quantity || 0);
+        const img = productImage(product);
+        const percent = Number(product.savings_percent || 0);
+        const name = escapeHtml(product.name);
 
         return `
-            <article class="discovery-card">
-                <div class="discovery-image" style="${imagePath ? `background-image:url('${imagePath}');background-size:cover;background-position:center;` : ''}">
-                    <span class="sku-tag">${product.sku || 'SKU'}</span>
-                </div>
-                <div class="discovery-content">
-                    <span class="discovery-price">${formatMoney(product.price)}</span>
-                    <h3 class="discovery-name">${product.name}</h3>
-                    <p class="discovery-meta">${product.category?.name || 'Uncategorized'} · ${product.brand?.name || 'No brand'}</p>
-                    <div class="discovery-actions">
-                        <span class="stock-note ${stockClass}">${stockText}</span>
-                        <button class="add-cart-btn" type="button" data-add-to-cart="${product.id}" ${availableQty > 0 ? '' : 'disabled'}>
-                            Add
+            <article class="product-card ${qty <= 0 ? 'is-sold-out' : ''}">
+                <button type="button" class="product-media" data-view="${product.id}" aria-label="View details for ${name}">
+                    ${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : placeholderMarkup(product.name)}
+                    ${percent > 0 ? `<span class="badge-save">−${percent}%</span>` : ''}
+                    ${qty <= 0 ? '<span class="badge-soldout">Sold out</span>' : ''}
+                </button>
+                <div class="product-body">
+                    <p class="product-brand">${escapeHtml(product.brand?.name || product.category?.name || '')}</p>
+                    <h3 class="product-name"><button type="button" data-view="${product.id}">${name}</button></h3>
+                    <p class="product-condition">${escapeHtml(product.condition_label || humanize(product.condition))}</p>
+                    ${priceBlock(product)}
+                    <div class="product-foot">
+                        ${stockLabel(qty)}
+                        <button class="btn btn-primary btn-sm" type="button" data-add-to-cart="${product.id}" ${qty > 0 ? '' : 'disabled'}>
+                            ${qty > 0 ? 'Add to cart' : 'Sold out'}
                         </button>
                     </div>
                 </div>
-            </article>
-        `;
-    };
-
-    const editorialCardMarkup = (product, label) => {
-        const stock = Number(product.available_quantity || 0);
-        return `
-            <div class="editorial-info">
-                <span class="editorial-label">${label}</span>
-                <h3 class="editorial-name">${product.name}</h3>
-                <span class="editorial-meta">
-                    <span>${formatMoney(product.price)}</span>
-                    <span>${stock > 0 ? `${stock} left` : 'Out of stock'}</span>
-                </span>
-            </div>
-        `;
-    };
-
-    const renderEditorialPicks = () => {
-        const slots = [refs.editorialLarge, refs.editorialSmallA, refs.editorialSmallB];
-        const picks = state.featured.slice(0, 3);
-
-        slots.forEach((slot, index) => {
-            if (!slot) return;
-            const pick = picks[index];
-
-            if (!pick) {
-                slot.style.backgroundImage = '';
-                slot.innerHTML = '<div class="editorial-empty">New picks landing soon.</div>';
-                return;
-            }
-
-            const imagePath = getImagePath(pick);
-            if (imagePath) {
-                slot.style.backgroundImage = `url('${imagePath}')`;
-                slot.style.backgroundSize = 'cover';
-                slot.style.backgroundPosition = 'center';
-            } else {
-                slot.style.backgroundImage = '';
-            }
-
-            slot.innerHTML = editorialCardMarkup(pick, index === 0 ? 'Editorial Pick' : 'Just Added');
-        });
+            </article>`;
     };
 
     const renderProducts = () => {
         const hasItems = state.products.length > 0;
-        refs.emptyState.classList.toggle('hidden', hasItems || state.loading || state.error);
-        refs.productGrid.innerHTML = hasItems ? state.products.map(productCard).join('') : '';
+        refs.empty.classList.toggle('hidden', hasItems || state.loading || !refs.error.classList.contains('hidden'));
+        refs.grid.innerHTML = state.products.map(productCard).join('');
 
-        const p = state.pagination;
-        refs.resultsMeta.textContent = `Showing ${p.from}-${p.to} of ${p.total} products`;
-        refs.loadMoreButton.classList.toggle('hidden', p.currentPage >= p.lastPage || p.total === 0);
+        const { total, currentPage, lastPage } = state.pagination;
+        refs.meta.textContent = total === 0
+            ? 'No products to show'
+            : `${total} product${total === 1 ? '' : 's'} available`;
+        refs.loadMore.classList.toggle('hidden', currentPage >= lastPage || total === 0);
     };
 
-    const renderCategories = () => {
-        refs.categorySelect.innerHTML = [
-            '<option value="">All categories</option>',
-            ...state.categories.map((category) => `<option value="${category.id}">${category.name}</option>`),
-        ].join('');
+    const renderChips = () => {
+        const chips = [{ id: '', name: 'All' }, ...state.categories];
+        refs.chips.innerHTML = chips.map((category) => {
+            const active = String(state.query.categoryId) === String(category.id);
+            return `<button type="button" class="chip ${active ? 'active' : ''}" data-category-id="${escapeHtml(category.id)}" aria-pressed="${active}">${escapeHtml(category.name)}</button>`;
+        }).join('');
+    };
 
-        refs.categoryGrid.innerHTML = state.categories
-            .map((category) => {
-                const activeClass = String(state.query.categoryId) === String(category.id) ? 'active' : '';
-                return `<button type="button" class="category-chip ${activeClass}" data-category-id="${category.id}">${category.name}</button>`;
-            })
-            .join('');
+    const renderSpotlight = (product) => {
+        if (!refs.spotlight) return;
+        if (!product) {
+            refs.spotlight.innerHTML = `
+                <div class="spotlight-body spotlight-empty">
+                    <p class="eyebrow">Fresh samples coming soon</p>
+                    <p class="muted">Check back shortly — new products are added after every shoot.</p>
+                </div>`;
+            return;
+        }
+        const img = productImage(product);
+        const percent = Number(product.savings_percent || 0);
+        refs.spotlight.innerHTML = `
+            <button type="button" class="spotlight-media" data-view="${product.id}" aria-label="View ${escapeHtml(product.name)}">
+                ${img ? `<img src="${escapeHtml(img)}" alt="">` : placeholderMarkup(product.name)}
+                ${percent > 0 ? `<span class="badge-save badge-lg">Save ${percent}%</span>` : ''}
+            </button>
+            <div class="spotlight-body">
+                <p class="eyebrow">Best deal right now</p>
+                <h2 class="spotlight-name">${escapeHtml(product.name)}</h2>
+                ${priceBlock(product, { size: 'price-lg' })}
+                <button type="button" class="btn btn-primary btn-block" data-add-to-cart="${product.id}" ${Number(product.available_quantity) > 0 ? '' : 'disabled'}>Add to cart</button>
+            </div>`;
+    };
+
+    const buildQuery = () => {
+        const params = new URLSearchParams({
+            sort: state.query.sort,
+            page: String(state.query.page),
+            per_page: String(state.query.perPage),
+        });
+        if (state.query.search) params.set('search', state.query.search);
+        if (state.query.categoryId) params.set('category_id', state.query.categoryId);
+        if (state.query.availableOnly) params.set('available_only', '1');
+        return params.toString();
+    };
+
+    let requestId = 0;
+    const loadProducts = async ({ append = false } = {}) => {
+        const current = ++requestId;
+        state.loading = true;
+        refs.loadMore.disabled = true;
+        refs.error.classList.add('hidden');
+        if (!append) {
+            refs.empty.classList.add('hidden');
+            refs.grid.innerHTML = Array.from({ length: 8 }, skeletonCard).join('');
+        }
+
+        try {
+            const response = await fetch(`/api/products?${buildQuery()}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Products request failed');
+            const json = await response.json();
+            if (current !== requestId) return;
+
+            const items = Array.isArray(json.data) ? json.data : [];
+            remember(items);
+            state.products = append ? [...state.products, ...items] : items;
+            state.pagination = {
+                currentPage: Number(json.meta?.current_page || 1),
+                lastPage: Number(json.meta?.last_page || 1),
+                total: Number(json.meta?.total || 0),
+            };
+        } catch {
+            if (current !== requestId) return;
+            if (!append) state.products = [];
+            refs.error.classList.remove('hidden');
+        } finally {
+            if (current === requestId) {
+                state.loading = false;
+                refs.loadMore.disabled = false;
+                renderProducts();
+            }
+        }
+    };
+
+    const loadSpotlight = async () => {
+        try {
+            const response = await fetch('/api/products?sort=savings&available_only=1&per_page=1', { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error();
+            const json = await response.json();
+            const product = json.data?.[0];
+            if (product) remember([product]);
+            renderSpotlight(product);
+        } catch {
+            renderSpotlight(null);
+        }
+    };
+
+    const loadCategories = async () => {
+        try {
+            const response = await fetch('/api/categories', { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error();
+            const json = await response.json();
+            state.categories = json.data || [];
+        } catch {
+            state.categories = [];
+        }
+        renderChips();
     };
 
     const addToCart = (productId) => {
         if (!isAuthenticated) {
-            const redirect = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+            const redirect = `${window.location.pathname}${window.location.search}#shop`;
             window.location.href = `${loginUrl}?redirect=${encodeURIComponent(redirect)}`;
             return;
         }
 
-        const product = state.products.find((item) => Number(item.id) === Number(productId));
+        const product = state.known.get(Number(productId));
         if (!product) return;
-
         const available = Number(product.available_quantity || 0);
         if (available <= 0) return;
 
+        state.cart = getCart();
         const existing = state.cart.find((item) => Number(item.product_id) === Number(product.id));
         if (existing) {
-            if (existing.quantity < available) {
-                existing.quantity += 1;
+            if (existing.quantity >= available) {
+                showToast(`Only ${available} available — it's all in your cart. <a href="${cartUrl}">View cart</a>`);
+                return;
             }
+            existing.quantity += 1;
+            existing.price = Number(product.price || 0);
+            existing.retail_price = Number(product.retail_price || 0);
+            existing.available_quantity = available;
         } else {
             state.cart.push({
                 product_id: Number(product.id),
                 name: product.name,
+                slug: product.slug,
                 price: Number(product.price || 0),
+                retail_price: Number(product.retail_price || 0),
+                image: productImage(product),
+                condition_label: product.condition_label || '',
                 quantity: 1,
                 available_quantity: available,
             });
         }
 
-        saveCartStorage(state.cart);
-        updateCartCount();
+        saveCart(state.cart);
+        updateCartBadge(state.cart);
+        showToast(`<strong>Added:</strong> ${escapeHtml(product.name)} <a href="${cartUrl}">View cart →</a>`);
     };
 
-    const loadProducts = async ({ append = false } = {}) => {
-        setLoading(true, { append });
-        setError(false);
+    /* Product quick view */
+    const dialogMarkup = (product) => {
+        const images = (product.images?.length ? product.images : (product.primary_image ? [product.primary_image] : []))
+            .map((image) => resolveImage(image.path));
+        const qty = Number(product.available_quantity || 0);
+        const percent = Number(product.savings_percent || 0);
+        const main = images[0];
+
+        return `
+            <button type="button" class="dialog-close" data-close aria-label="Close">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+            <div class="dialog-grid">
+                <div class="dialog-gallery">
+                    <div class="dialog-main">
+                        ${main ? `<img id="dialogMainImage" src="${escapeHtml(main)}" alt="${escapeHtml(product.name)}">` : placeholderMarkup(product.name)}
+                        ${percent > 0 ? `<span class="badge-save badge-lg">Save ${percent}%</span>` : ''}
+                    </div>
+                    ${images.length > 1 ? `<div class="dialog-thumbs">${images.map((src, i) => `
+                        <button type="button" class="thumb ${i === 0 ? 'active' : ''}" data-thumb="${escapeHtml(src)}" aria-label="Show image ${i + 1}">
+                            <img src="${escapeHtml(src)}" alt="">
+                        </button>`).join('')}</div>` : ''}
+                </div>
+                <div class="dialog-info">
+                    <p class="product-brand">${escapeHtml([product.brand?.name, product.category?.name].filter(Boolean).join(' · '))}</p>
+                    <h2 id="dialogTitle" class="dialog-title">${escapeHtml(product.name)}</h2>
+                    ${priceBlock(product, { size: 'price-lg' })}
+                    <dl class="spec-list">
+                        <div><dt>Condition</dt><dd>${escapeHtml(product.condition_label || humanize(product.condition))}</dd></div>
+                        <div><dt>Availability</dt><dd>${stockLabel(qty)}</dd></div>
+                        <div><dt>Delivery</dt><dd>Free for neighbors nearby</dd></div>
+                    </dl>
+                    ${product.description || product.short_description
+                        ? `<div class="dialog-desc">${escapeHtml(product.description || product.short_description).replace(/\n/g, '<br>')}</div>`
+                        : ''}
+                    <button type="button" class="btn btn-primary btn-lg btn-block" data-add-to-cart="${product.id}" ${qty > 0 ? '' : 'disabled'}>
+                        ${qty > 0 ? 'Add to cart' : 'Sold out'}
+                    </button>
+                </div>
+            </div>`;
+    };
+
+    const openProduct = async (productId) => {
+        const summary = state.known.get(Number(productId));
+        if (!summary || !refs.dialog) return;
+        refs.dialogBody.innerHTML = dialogMarkup(summary);
+        if (typeof refs.dialog.showModal === 'function') refs.dialog.showModal();
 
         try {
-            const response = await fetch(`/api/products?${buildQueryString()}`);
-            if (!response.ok) throw new Error('Products request failed');
-
+            const response = await fetch(`/api/products/${encodeURIComponent(summary.slug)}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok) return;
             const json = await response.json();
-            const items = Array.isArray(json.data) ? json.data : [];
-            const meta = json.meta || {};
-
-            state.products = append ? [...state.products, ...items] : items;
-            state.pagination = {
-                currentPage: Number(meta.current_page || 1),
-                lastPage: Number(meta.last_page || 1),
-                from: Number(meta.from || 0),
-                to: Number(meta.to || 0),
-                total: Number(meta.total || 0),
-            };
+            if (json.data) {
+                remember([json.data]);
+                if (refs.dialog.open) refs.dialogBody.innerHTML = dialogMarkup(json.data);
+            }
         } catch {
-            if (!append) state.products = [];
-            setError(true);
-        } finally {
-            setLoading(false);
-            renderProducts();
+            /* keep summary view */
         }
     };
 
-    const loadFeatured = async () => {
-        try {
-            const response = await fetch('/api/products?sort=latest&per_page=3');
-            if (!response.ok) throw new Error('Featured request failed');
-
-            const json = await response.json();
-            state.featured = Array.isArray(json.data) ? json.data : [];
-            renderEditorialPicks();
-        } catch {
-            state.featured = [];
-            renderEditorialPicks();
+    refs.dialog?.addEventListener('click', (event) => {
+        if (event.target === refs.dialog || event.target.closest('[data-close]')) {
+            refs.dialog.close();
+            return;
         }
-    };
+        const thumb = event.target.closest('[data-thumb]');
+        if (thumb) {
+            const main = document.getElementById('dialogMainImage');
+            if (main) main.src = thumb.getAttribute('data-thumb');
+            refs.dialogBody.querySelectorAll('.thumb').forEach((t) => t.classList.toggle('active', t === thumb));
+        }
+    });
 
-    const loadCategories = async () => {
-        const response = await fetch('/api/categories');
-        if (!response.ok) throw new Error('Categories request failed');
-        const json = await response.json();
-        state.categories = json.data || [];
-        renderCategories();
-    };
+    /* Event wiring */
+    document.addEventListener('click', (event) => {
+        const addButton = event.target.closest('[data-add-to-cart]');
+        if (addButton && storefrontApp.parentElement.contains(addButton)) {
+            addToCart(Number(addButton.getAttribute('data-add-to-cart')));
+            return;
+        }
+        const viewButton = event.target.closest('[data-view]');
+        if (viewButton) openProduct(Number(viewButton.getAttribute('data-view')));
+    });
 
-    const resetAndLoadProducts = () => {
+    const reload = () => {
         state.query.page = 1;
-        loadProducts({ append: false });
+        loadProducts();
     };
 
-    refs.searchInput.addEventListener('input', (event) => {
+    let searchDebounce;
+    refs.search.addEventListener('input', (event) => {
         state.query.search = event.target.value.trim();
         clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(resetAndLoadProducts, 300);
+        searchDebounce = setTimeout(reload, 300);
     });
 
-    refs.categorySelect.addEventListener('change', (event) => {
-        state.query.categoryId = event.target.value;
-        renderCategories();
-        resetAndLoadProducts();
-    });
-
-    refs.sortSelect.addEventListener('change', (event) => {
+    refs.sort.addEventListener('change', (event) => {
         state.query.sort = event.target.value;
-        resetAndLoadProducts();
+        reload();
     });
 
-    refs.availabilityToggle.addEventListener('change', (event) => {
+    refs.available.addEventListener('change', (event) => {
         state.query.availableOnly = event.target.checked;
-        resetAndLoadProducts();
+        reload();
     });
 
-    refs.categoryGrid.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-category-id]');
-        if (!button) return;
-
-        state.query.categoryId = button.getAttribute('data-category-id') || '';
-        refs.categorySelect.value = state.query.categoryId;
-        renderCategories();
-        resetAndLoadProducts();
+    refs.chips.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-category-id]');
+        if (!chip) return;
+        state.query.categoryId = chip.getAttribute('data-category-id') || '';
+        renderChips();
+        reload();
     });
 
-    refs.loadMoreButton.addEventListener('click', () => {
+    refs.loadMore.addEventListener('click', () => {
         if (state.pagination.currentPage >= state.pagination.lastPage) return;
         state.query.page = state.pagination.currentPage + 1;
         loadProducts({ append: true });
     });
 
-    refs.productGrid.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-add-to-cart]');
-        if (!button) return;
-        addToCart(Number(button.getAttribute('data-add-to-cart')));
+    refs.retry.addEventListener('click', () => loadProducts());
+
+    refs.reset.addEventListener('click', () => {
+        Object.assign(state.query, { search: '', categoryId: '', availableOnly: false });
+        refs.search.value = '';
+        refs.available.checked = false;
+        renderChips();
+        reload();
     });
 
-    refs.retryLoadButton.addEventListener('click', () => {
-        loadProducts({ append: false });
-    });
-
-    refs.resetFiltersButton.addEventListener('click', () => {
-        state.query.search = '';
-        state.query.categoryId = '';
-        state.query.availableOnly = false;
-        refs.searchInput.value = '';
-        refs.categorySelect.value = '';
-        refs.availabilityToggle.checked = false;
-        renderCategories();
-        resetAndLoadProducts();
-    });
-
-    (async () => {
-        updateCartCount();
-
-        try {
-            await Promise.all([loadCategories(), loadFeatured()]);
-            await loadProducts();
-        } catch {
-            setError(true);
-        }
-    })();
+    loadCategories();
+    loadSpotlight();
+    loadProducts();
 }
 
+/* ------------------------------------------------------------------ *
+ * Cart & checkout
+ * ------------------------------------------------------------------ */
+
+const cartPage = document.getElementById('cartPage');
+
 if (cartPage) {
-    const state = {
-        cart: getCartStorage(),
-        submitting: false,
-    };
+    const shippingFee = Number(cartPage.dataset.shippingFee || 0);
+    const state = { cart: getCart(), submitting: false };
 
+    const $ = (id) => document.getElementById(id);
     const refs = {
-        cartCount: document.getElementById('cartCount'),
-        cartItems: document.getElementById('cartItems'),
-        cartEmptyState: document.getElementById('cartEmptyState'),
-        cartItemCountLabel: document.getElementById('cartItemCountLabel'),
-        summaryItems: document.getElementById('summaryItems'),
-        summarySubtotal: document.getElementById('summarySubtotal'),
-        summaryTotal: document.getElementById('summaryTotal'),
-        checkoutForm: document.getElementById('checkoutForm'),
-        checkoutStatus: document.getElementById('checkoutStatus'),
-        checkoutName: document.getElementById('checkoutName'),
-        checkoutEmail: document.getElementById('checkoutEmail'),
-        checkoutPhone: document.getElementById('checkoutPhone'),
-        checkoutAddress: document.getElementById('checkoutAddress'),
-        checkoutPaymentMethod: document.getElementById('checkoutPaymentMethod'),
-        checkoutReference: document.getElementById('checkoutReference'),
-        checkoutNotes: document.getElementById('checkoutNotes'),
-        checkoutButton: document.getElementById('checkoutButton'),
-        clearCartButton: document.getElementById('clearCartButton'),
+        items: $('cartItems'),
+        empty: $('cartEmptyState'),
+        countLabel: $('cartItemCountLabel'),
+        summaryItems: $('summaryItems'),
+        summaryRetail: $('summaryRetail'),
+        summarySubtotal: $('summarySubtotal'),
+        summaryDelivery: $('summaryDelivery'),
+        summaryTotal: $('summaryTotal'),
+        summarySavings: $('summarySavings'),
+        form: $('checkoutForm'),
+        status: $('checkoutStatus'),
+        name: $('checkoutName'),
+        email: $('checkoutEmail'),
+        phone: $('checkoutPhone'),
+        address: $('checkoutAddress'),
+        addressField: $('addressField'),
+        paymentMethod: $('checkoutPaymentMethod'),
+        reference: $('checkoutReference'),
+        notes: $('checkoutNotes'),
+        button: $('checkoutButton'),
+        clear: $('clearCartButton'),
     };
 
-    const setCheckoutStatus = (message, type) => {
-        refs.checkoutStatus.textContent = message;
-        refs.checkoutStatus.classList.remove('hidden', 'success', 'error');
-        refs.checkoutStatus.classList.add(type);
+    const deliveryMethod = () => refs.form.querySelector('input[name="delivery_method"]:checked')?.value || 'local_delivery';
+    const deliveryFee = () => (deliveryMethod() === 'shipping' ? shippingFee : 0);
+
+    const setStatus = (message, type) => {
+        refs.status.textContent = message;
+        refs.status.className = `form-status ${type}`;
+    };
+    const clearStatus = () => {
+        refs.status.textContent = '';
+        refs.status.className = 'form-status hidden';
     };
 
-    const clearCheckoutStatus = () => {
-        refs.checkoutStatus.textContent = '';
-        refs.checkoutStatus.classList.add('hidden');
-        refs.checkoutStatus.classList.remove('success', 'error');
-    };
-
-    const setSubmitting = (isSubmitting) => {
-        state.submitting = isSubmitting;
-        refs.checkoutButton.disabled = isSubmitting || state.cart.length === 0;
-        refs.checkoutButton.textContent = isSubmitting ? 'Placing Order...' : 'Place Order';
-    };
-
-    const updateHeaderCount = () => {
-        const count = state.cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-        refs.cartCount.textContent = String(count);
-    };
-
-    const renderCart = () => {
-        const totalItems = state.cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-        const subtotal = state.cart.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.price || 0), 0);
+    const render = () => {
+        const totalItems = cartQuantity(state.cart);
+        const subtotal = state.cart.reduce((sum, item) => sum + Number(item.quantity) * Number(item.price || 0), 0);
+        const retail = state.cart.reduce((sum, item) => {
+            const r = Number(item.retail_price || 0);
+            return sum + Number(item.quantity) * (r > Number(item.price) ? r : Number(item.price || 0));
+        }, 0);
+        const savings = Math.max(0, retail - subtotal);
+        const fee = deliveryFee();
+        const method = deliveryMethod();
 
         refs.summaryItems.textContent = String(totalItems);
         refs.summarySubtotal.textContent = formatMoney(subtotal);
-        refs.summaryTotal.textContent = formatMoney(subtotal);
-        refs.cartItemCountLabel.textContent = totalItems > 0 ? `${totalItems} item${totalItems === 1 ? '' : 's'}` : '';
-        refs.checkoutButton.disabled = totalItems === 0 || state.submitting;
+        refs.summaryRetail.textContent = formatMoney(retail);
+        refs.summaryRetail.parentElement.classList.toggle('hidden', savings <= 0);
+        refs.summaryDelivery.textContent = method === 'shipping'
+            ? (shippingFee > 0 ? formatMoney(shippingFee) : 'To be confirmed')
+            : 'Free';
+        refs.summaryDelivery.classList.toggle('text-save', fee === 0 && method !== 'shipping');
+        refs.summaryTotal.textContent = formatMoney(subtotal + fee);
+        refs.summarySavings.innerHTML = `You're saving <strong>${formatMoney(savings)}</strong> compared to retail.`;
+        refs.summarySavings.classList.toggle('hidden', savings <= 0);
+        refs.countLabel.textContent = totalItems > 0 ? `${totalItems} item${totalItems === 1 ? '' : 's'}` : '';
+        refs.clear.classList.toggle('hidden', totalItems === 0);
+        refs.button.disabled = totalItems === 0 || state.submitting;
+        refs.empty.classList.toggle('hidden', totalItems > 0);
 
-        refs.cartEmptyState.classList.toggle('hidden', totalItems > 0);
+        const isPickup = method === 'pickup';
+        refs.addressField.classList.toggle('hidden', isPickup);
+        refs.address.required = !isPickup;
 
-        if (totalItems === 0) {
-            refs.cartItems.innerHTML = '';
-            updateHeaderCount();
-            return;
-        }
-
-        refs.cartItems.innerHTML = state.cart
-            .map((item) => `
+        refs.items.innerHTML = state.cart.map((item) => {
+            const retailPrice = Number(item.retail_price || 0);
+            const max = Number(item.available_quantity || 99);
+            return `
                 <article class="cart-item">
-                    <div>
-                        <h3 class="cart-item-name">${item.name}</h3>
-                        <p class="cart-item-meta">${formatMoney(item.price)} each</p>
-                        <div class="cart-item-controls">
-                            <button class="qty-btn" type="button" data-qty="decrease" data-id="${item.product_id}">-</button>
-                            <span class="qty-label">${item.quantity}</span>
-                            <button class="qty-btn" type="button" data-qty="increase" data-id="${item.product_id}">+</button>
-                            <button class="remove-btn" type="button" data-remove-id="${item.product_id}">Remove</button>
+                    <div class="cart-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="">` : placeholderMarkup(item.name)}</div>
+                    <div class="cart-info">
+                        <h3 class="cart-name">${escapeHtml(item.name)}</h3>
+                        ${item.condition_label ? `<p class="muted small">${escapeHtml(item.condition_label)}</p>` : ''}
+                        <div class="price price-sm">
+                            <span class="price-now">${formatMoney(item.price)}</span>
+                            ${retailPrice > Number(item.price) ? `<span class="price-was">${formatMoney(retailPrice)}</span>` : ''}
+                        </div>
+                        <div class="cart-controls">
+                            <div class="qty" role="group" aria-label="Quantity for ${escapeHtml(item.name)}">
+                                <button type="button" data-qty="decrease" data-id="${item.product_id}" aria-label="Decrease quantity">−</button>
+                                <span aria-live="polite">${item.quantity}</span>
+                                <button type="button" data-qty="increase" data-id="${item.product_id}" aria-label="Increase quantity" ${item.quantity >= max ? 'disabled' : ''}>+</button>
+                            </div>
+                            <button type="button" class="link-btn" data-remove-id="${item.product_id}">Remove</button>
                         </div>
                     </div>
-                    <strong>${formatMoney(Number(item.price) * Number(item.quantity))}</strong>
-                </article>
-            `)
-            .join('');
+                    <strong class="cart-line-total">${formatMoney(Number(item.price) * Number(item.quantity))}</strong>
+                </article>`;
+        }).join('');
 
-        updateHeaderCount();
+        updateCartBadge(state.cart);
     };
 
     const persist = () => {
-        saveCartStorage(state.cart);
-        renderCart();
+        saveCart(state.cart);
+        render();
     };
 
-    const changeQuantity = (productId, action) => {
-        const item = state.cart.find((row) => Number(row.product_id) === Number(productId));
-        if (!item) return;
-
-        if (action === 'increase') {
-            const maxAvailable = Number(item.available_quantity || 999999);
-            item.quantity = Math.min(maxAvailable, Number(item.quantity) + 1);
-        }
-
-        if (action === 'decrease') {
-            item.quantity = Number(item.quantity) - 1;
-            if (item.quantity <= 0) {
-                state.cart = state.cart.filter((row) => Number(row.product_id) !== Number(productId));
-            }
-        }
-
-        persist();
-    };
-
-    refs.cartItems.addEventListener('click', (event) => {
+    refs.items.addEventListener('click', (event) => {
         const qtyButton = event.target.closest('[data-qty]');
         if (qtyButton) {
-            changeQuantity(Number(qtyButton.getAttribute('data-id')), qtyButton.getAttribute('data-qty'));
+            const item = state.cart.find((row) => Number(row.product_id) === Number(qtyButton.dataset.id));
+            if (!item) return;
+            if (qtyButton.dataset.qty === 'increase') {
+                item.quantity = Math.min(Number(item.available_quantity || 99), Number(item.quantity) + 1);
+            } else {
+                item.quantity = Number(item.quantity) - 1;
+                if (item.quantity <= 0) state.cart = state.cart.filter((row) => row !== item);
+            }
+            persist();
             return;
         }
-
         const removeButton = event.target.closest('[data-remove-id]');
         if (removeButton) {
-            const id = Number(removeButton.getAttribute('data-remove-id'));
-            state.cart = state.cart.filter((row) => Number(row.product_id) !== id);
+            state.cart = state.cart.filter((row) => Number(row.product_id) !== Number(removeButton.dataset.removeId));
             persist();
         }
     });
 
-    refs.clearCartButton.addEventListener('click', () => {
+    refs.form.addEventListener('change', (event) => {
+        if (event.target.name === 'delivery_method') render();
+    });
+
+    refs.clear.addEventListener('click', () => {
+        if (!window.confirm('Remove all items from your cart?')) return;
         state.cart = [];
-        clearCheckoutStatus();
+        clearStatus();
         persist();
     });
 
-    refs.checkoutForm.addEventListener('submit', async (event) => {
+    refs.form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (state.cart.length === 0 || state.submitting) return;
 
-        if (state.cart.length === 0 || state.submitting) {
-            return;
-        }
+        if (!refs.form.reportValidity()) return;
 
-        const mergedNotes = [
-            refs.checkoutNotes.value.trim(),
-            refs.checkoutReference.value.trim() ? `GCash Ref: ${refs.checkoutReference.value.trim()}` : '',
-        ].filter(Boolean).join(' | ');
+        const reference = refs.reference.value.trim();
+        const notes = [refs.notes.value.trim(), reference ? `GCash Ref: ${reference}` : ''].filter(Boolean).join(' | ');
+        const method = deliveryMethod();
 
         const payload = {
-            customer_name: refs.checkoutName.value.trim(),
-            customer_email: refs.checkoutEmail.value.trim(),
-            customer_phone: refs.checkoutPhone.value.trim() || null,
-            shipping_address: refs.checkoutAddress.value.trim(),
-            payment_method: refs.checkoutPaymentMethod.value,
-            notes: mergedNotes || null,
-            items: state.cart.map((item) => ({
-                product_id: Number(item.product_id),
-                quantity: Number(item.quantity),
-            })),
+            customer_name: refs.name.value.trim(),
+            customer_email: refs.email.value.trim(),
+            customer_phone: refs.phone.value.trim() || null,
+            delivery_method: method,
+            shipping_address: method === 'pickup' ? (refs.address.value.trim() || null) : refs.address.value.trim(),
+            payment_method: refs.paymentMethod.value,
+            notes: notes || null,
+            items: state.cart.map((item) => ({ product_id: Number(item.product_id), quantity: Number(item.quantity) })),
         };
 
-        clearCheckoutStatus();
-        setSubmitting(true);
+        clearStatus();
+        state.submitting = true;
+        refs.button.disabled = true;
+        refs.button.textContent = 'Placing order…';
 
         try {
             const response = await fetch('/checkout', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                },
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
                 body: JSON.stringify(payload),
             });
-
-            const json = await response.json();
+            const json = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                const validationErrors = json.errors
-                    ? Object.values(json.errors).flat().join(' ')
-                    : '';
-                const fallbackError = json.error || json.message || 'Unable to place order right now.';
-                setCheckoutStatus(validationErrors || fallbackError, 'error');
+                const validation = json.errors ? Object.values(json.errors).flat().join(' ') : '';
+                setStatus(validation || json.error || json.message || 'We could not place your order. Please try again.', 'error');
                 return;
             }
 
-            const orderNumber = json?.data?.order_number || 'N/A';
-            const total = json?.data?.pricing?.total;
-            const successMessage = total !== undefined
-                ? `Order ${orderNumber} placed successfully. Total: ${formatMoney(total)}.`
-                : `Order ${orderNumber} placed successfully.`;
-
-            setCheckoutStatus(successMessage, 'success');
-
-            const emailParam = encodeURIComponent(payload.customer_email);
-            const orderParam = encodeURIComponent(orderNumber);
-
+            const orderNumber = json?.data?.order_number || '';
             state.cart = [];
-            persist();
-            refs.checkoutForm.reset();
-
-            window.location.href = `/order-confirmation?order_number=${orderParam}&email=${emailParam}`;
+            saveCart(state.cart);
+            updateCartBadge(state.cart);
+            window.location.href = `/order-confirmation?order_number=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(payload.customer_email)}&total=${encodeURIComponent(json?.data?.pricing?.total ?? '')}`;
         } catch {
-            setCheckoutStatus('Network error while placing order. Please try again.', 'error');
+            setStatus('Network problem while placing your order. Please check your connection and try again.', 'error');
         } finally {
-            setSubmitting(false);
+            state.submitting = false;
+            refs.button.textContent = 'Place order';
+            refs.button.disabled = state.cart.length === 0;
         }
     });
 
-    renderCart();
+    render();
 }
 
+/* ------------------------------------------------------------------ *
+ * Order confirmation
+ * ------------------------------------------------------------------ */
+
+const confirmationPage = document.getElementById('confirmationPage');
+
 if (confirmationPage) {
-    const cartCount = document.getElementById('cartCount');
-    const confirmationMeta = document.getElementById('confirmationMeta');
-    const confirmationSummary = document.getElementById('confirmationSummary');
-    const trackOrderButton = document.getElementById('trackOrderButton');
-
-    const cart = getCartStorage();
-    const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-    cartCount.textContent = String(count);
-
     const params = new URLSearchParams(window.location.search);
     const orderNumber = params.get('order_number') || '';
     const email = params.get('email') || '';
+    const total = params.get('total');
+    const meta = document.getElementById('confirmationMeta');
+    const summary = document.getElementById('confirmationSummary');
+    const trackButton = document.getElementById('trackOrderButton');
 
-    if (!orderNumber || !email) {
-        confirmationMeta.textContent = 'Order details are missing. You can still track your order anytime.';
-        confirmationSummary.textContent = 'Use the Track Order page with your order number and checkout email.';
+    if (orderNumber && email) {
+        summary.innerHTML = `
+            <span>Order number</span>
+            <strong>${escapeHtml(orderNumber)}</strong>
+            ${total ? `<span>Total to pay</span><strong>${formatMoney(total)}</strong>` : ''}`;
+        summary.classList.remove('hidden');
+        meta.textContent = `We've reserved your items. Confirmation details are saved to ${email}.`;
+        trackButton.href = `/track-order?order_number=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(email)}`;
     } else {
-        confirmationMeta.textContent = `Order ${orderNumber} is now pending payment confirmation.`;
-        confirmationSummary.textContent = `Saved to order email: ${email}`;
-        trackOrderButton.href = `/track-order?order_number=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(email)}`;
+        meta.textContent = 'You can look up your order anytime with your order number and email.';
     }
 }
 
+/* ------------------------------------------------------------------ *
+ * Order tracking
+ * ------------------------------------------------------------------ */
+
+const trackOrderPage = document.getElementById('trackOrderPage');
+
 if (trackOrderPage) {
-    const cartCount = document.getElementById('cartCount');
-    const trackOrderForm = document.getElementById('trackOrderForm');
-    const trackOrderNumber = document.getElementById('trackOrderNumber');
-    const trackEmail = document.getElementById('trackEmail');
-    const trackStatus = document.getElementById('trackStatus');
-    const trackResult = document.getElementById('trackResult');
-    const trackSubmitButton = document.getElementById('trackSubmitButton');
+    const form = document.getElementById('trackOrderForm');
+    const orderInput = document.getElementById('trackOrderNumber');
+    const emailInput = document.getElementById('trackEmail');
+    const status = document.getElementById('trackStatus');
+    const result = document.getElementById('trackResult');
+    const button = document.getElementById('trackSubmitButton');
 
-    const cart = getCartStorage();
-    const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-    cartCount.textContent = String(count);
+    const STEPS = [
+        { key: 'placed', label: 'Order placed' },
+        { key: 'paid', label: 'Payment confirmed' },
+        { key: 'preparing', label: 'Preparing' },
+        { key: 'out', label: 'On the way / ready' },
+        { key: 'done', label: 'Completed' },
+    ];
 
-    const setTrackStatus = (message, type) => {
-        trackStatus.textContent = message;
-        trackStatus.classList.remove('hidden', 'success', 'error');
-        trackStatus.classList.add(type);
+    const stepIndex = (order) => {
+        switch (order.status) {
+            case 'completed': return 4;
+            case 'shipped': return 3;
+            case 'processing':
+            case 'packed': return 2;
+            case 'paid': return 1;
+            default: return order.payment_status === 'paid' ? 1 : 0;
+        }
     };
 
-    const clearTrackStatus = () => {
-        trackStatus.textContent = '';
-        trackStatus.classList.add('hidden');
-        trackStatus.classList.remove('success', 'error');
+    const DELIVERY_LABELS = { local_delivery: 'Free local delivery', pickup: 'Pickup', shipping: 'Shipping' };
+
+    const setStatus = (message, type) => {
+        status.textContent = message;
+        status.className = `form-status ${type}`;
     };
 
-    const renderTracking = (data) => {
-        const createdAt = data.created_at ? new Date(data.created_at).toLocaleString() : 'N/A';
-        const paidAt = data.paid_at ? new Date(data.paid_at).toLocaleString() : 'Not yet paid';
+    const renderTracking = (order) => {
+        const cancelled = ['cancelled', 'expired'].includes(order.status);
+        const current = stepIndex(order);
+        const items = Array.isArray(order.items) ? order.items : [];
 
-        trackResult.innerHTML = `
-            <div class="track-result-grid">
-                <p><strong>Order Number:</strong> ${data.order_number || 'N/A'}</p>
-                <p><strong>Order Status:</strong> ${data.status || 'N/A'}</p>
-                <p><strong>Payment Status:</strong> ${data.payment_status || 'N/A'}</p>
-                <p><strong>Shipping Status:</strong> ${data.shipping_status || 'N/A'}</p>
-                <p><strong>Total:</strong> ${formatMoney(data.pricing?.total)}</p>
-                <p><strong>Created:</strong> ${createdAt}</p>
-                <p><strong>Paid:</strong> ${paidAt}</p>
+        result.innerHTML = `
+            <div class="track-head">
+                <div>
+                    <p class="muted small">Order</p>
+                    <p class="track-number">${escapeHtml(order.order_number)}</p>
+                </div>
+                <span class="status-pill ${cancelled ? 'is-bad' : current >= 1 ? 'is-good' : 'is-wait'}">${escapeHtml(humanize(order.status))}</span>
             </div>
-        `;
-        trackResult.classList.remove('hidden');
+            ${cancelled
+                ? `<p class="notice">This order was ${escapeHtml(order.status)}. If you already paid, please message us and we'll sort it out.</p>`
+                : `<ol class="timeline">${STEPS.map((step, i) => `
+                    <li class="${i < current ? 'done' : i === current ? 'current' : ''}">${step.label}</li>`).join('')}</ol>`}
+            ${items.length ? `<ul class="track-items">${items.map((item) => `
+                <li><span>${escapeHtml(item.product_name)} × ${Number(item.quantity)}</span><span>${formatMoney(item.subtotal)}</span></li>`).join('')}</ul>` : ''}
+            <dl class="summary-lines">
+                <div class="summary-line"><dt>Delivery</dt><dd>${escapeHtml(DELIVERY_LABELS[order.delivery_method] || humanize(order.delivery_method))}${Number(order.pricing?.shipping_fee) > 0 ? ` · ${formatMoney(order.pricing.shipping_fee)}` : ''}</dd></div>
+                <div class="summary-line"><dt>Payment</dt><dd>${escapeHtml(humanize(order.payment_status))}</dd></div>
+                <div class="summary-line"><dt>Placed</dt><dd>${order.created_at ? new Date(order.created_at).toLocaleString() : '—'}</dd></div>
+                <div class="summary-line summary-total"><dt>Total</dt><dd>${formatMoney(order.pricing?.total)}</dd></div>
+            </dl>`;
+        result.classList.remove('hidden');
     };
 
     const params = new URLSearchParams(window.location.search);
-    const presetOrder = params.get('order_number');
-    const presetEmail = params.get('email');
-    if (presetOrder) trackOrderNumber.value = presetOrder;
-    if (presetEmail) trackEmail.value = presetEmail;
+    if (params.get('order_number')) orderInput.value = params.get('order_number');
+    if (params.get('email')) emailInput.value = params.get('email');
 
-    trackOrderForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        clearTrackStatus();
-        trackResult.classList.add('hidden');
-
-        trackSubmitButton.disabled = true;
-        trackSubmitButton.textContent = 'Checking...';
+    const track = async () => {
+        status.className = 'form-status hidden';
+        result.classList.add('hidden');
+        button.disabled = true;
+        button.textContent = 'Checking…';
 
         try {
             const response = await fetch('/api/orders/track', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({
-                    order_number: trackOrderNumber.value.trim(),
-                    email: trackEmail.value.trim(),
-                }),
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ order_number: orderInput.value.trim(), email: emailInput.value.trim() }),
             });
-
-            const json = await response.json();
-
+            const json = await response.json().catch(() => ({}));
             if (!response.ok) {
-                const message = json.message || 'Order not found. Please verify details.';
-                setTrackStatus(message, 'error');
+                setStatus(response.status === 404
+                    ? "We couldn't find that order. Double-check the order number and email."
+                    : (json.message || 'Something went wrong. Please try again.'), 'error');
                 return;
             }
-
-            setTrackStatus('Order found. Status updated below.', 'success');
             renderTracking(json.data || {});
         } catch {
-            setTrackStatus('Network error while tracking order. Please try again.', 'error');
+            setStatus('Network problem while looking up your order. Please try again.', 'error');
         } finally {
-            trackSubmitButton.disabled = false;
-            trackSubmitButton.textContent = 'Track Order';
+            button.disabled = false;
+            button.textContent = 'Track order';
         }
+    };
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        track();
     });
+
+    if (orderInput.value && emailInput.value) track();
 }

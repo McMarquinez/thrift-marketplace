@@ -1,22 +1,16 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Create Account | ThriftMarket</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('storefront.partials.head', ['pageTitle' => 'Create account'])
 </head>
 <body class="storefront-body">
 <div class="storefront-shell auth-shell">
     <div class="auth-layout">
         <aside class="auth-brand-panel" aria-label="Account perks">
+            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><span>{{ $store['name'] }}</span></a>
             <p class="auth-kicker">GET STARTED</p>
             <h2>Create your account in less than a minute.</h2>
-            <p>Join ThriftMarket to shop drop releases and complete checkout without extra steps.</p>
+            <p>Join {{ $store['name'] }} to order brand-new samples at below-retail prices, delivered free nearby.</p>
             <ul class="auth-benefits">
                 <li>Quick checkout with saved profile</li>
                 <li>Order tracking with your account email</li>

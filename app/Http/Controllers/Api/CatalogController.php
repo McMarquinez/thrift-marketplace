@@ -53,12 +53,15 @@ class CatalogController extends Controller
         }
 
         if ($request->boolean('available_only')) {
-            $query->whereRaw('(stock_quantity - COALESCE(reserved_quantity, 0)) > 0');
+            $query->available();
         }
 
         match ($request->input('sort')) {
             'price_asc' => $query->orderBy('price'),
             'price_desc' => $query->orderByDesc('price'),
+            'savings' => $query
+                ->orderByRaw('(COALESCE(compare_at_price, price) - price) * 1.0 / CASE WHEN COALESCE(compare_at_price, price) > 0 THEN COALESCE(compare_at_price, price) ELSE 1 END DESC')
+                ->latest('id'),
             default => $query->latest('id'),
         };
 

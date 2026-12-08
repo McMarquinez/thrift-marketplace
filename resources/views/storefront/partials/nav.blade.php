@@ -1,34 +1,46 @@
-<header class="site-navbar">
-    <a href="{{ route('storefront.home') }}" class="brand-block">
-        <span class="brand-mark">TM</span>
-        <div>
-            <p class="brand-title">THRIFTMARKET</p>
-            <p class="brand-sub">Curated thrift discovery</p>
-        </div>
-    </a>
-    <nav class="navbar-links" aria-label="Main navigation">
-        <a href="{{ route('storefront.home') }}#catalog">Shop</a>
-        <a href="{{ route('storefront.home') }}#newDrops">New Drops</a>
-        <a href="{{ route('storefront.home') }}#about">About</a>
-        <a href="{{ route('storefront.track') }}">Track Order</a>
-    </nav>
-    <div class="nav-actions">
-        @auth
-            <div class="nav-account">
-                <span class="nav-account-label">Hi, {{ explode(' ', auth()->user()->name)[0] }}</span>
-                <form method="POST" action="{{ route('logout') }}" class="nav-logout-form">
-                    @csrf
-                    <button type="submit" class="nav-logout-btn">Log Out</button>
-                </form>
-            </div>
-        @else
-            <a class="nav-login-link" href="{{ route('login') }}">Log In</a>
-        @endauth
+<div class="announce-bar">
+    <div class="container announce-inner">
+        <span class="announce-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg>
+            <strong>Free delivery</strong>&nbsp;for neighbors — {{ $store['freeDeliveryAreas'] }}
+        </span>
+        <span class="announce-item announce-secondary">Authentic, brand-new samples · Pay via GCash</span>
+    </div>
+</div>
 
-        <a class="cart-link" href="{{ route('storefront.cart') }}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 5h2l2.4 12.2a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L22 8H6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="21" r="1.4" fill="currentColor"/><circle cx="18" cy="21" r="1.4" fill="currentColor"/></svg>
-            <span>Cart</span>
-            <span id="cartCount" class="cart-count">0</span>
+<header class="site-header">
+    <div class="container header-inner">
+        <a href="{{ route('storefront.home') }}" class="brand" aria-label="{{ $store['name'] }} home">
+            <span class="brand-mark" aria-hidden="true"><x-brand-mark /></span>
+            <span class="brand-text">
+                <span class="brand-name">{{ $store['name'] }}</span>
+                <span class="brand-tag">{{ $store['tagline'] }}</span>
+            </span>
         </a>
+
+        <nav class="header-nav" aria-label="Main navigation">
+            <a href="{{ route('storefront.home') }}#shop">Shop</a>
+            <a href="{{ route('storefront.home') }}#how-it-works">How it works</a>
+            <a href="{{ route('storefront.home') }}#faq">FAQ</a>
+            <a href="{{ route('storefront.track') }}">Track order</a>
+        </nav>
+
+        <div class="header-actions">
+            @auth
+                <span class="header-greeting">Hi, {{ explode(' ', auth()->user()->name)[0] }}</span>
+                <form method="POST" action="{{ route('logout') }}" class="inline-form">
+                    @csrf
+                    <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+                </form>
+            @else
+                <a class="btn btn-ghost btn-sm" href="{{ route('login') }}">Log in</a>
+            @endauth
+
+            <a class="cart-button" href="{{ route('storefront.cart') }}" aria-label="Cart">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 10V6a3 3 0 0 1 6 0v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span class="cart-button-label">Cart</span>
+                <span id="cartCount" class="cart-count" data-count="0">0</span>
+            </a>
+        </div>
     </div>
 </header>
