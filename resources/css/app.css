@@ -1505,7 +1505,7 @@ textarea {
     overflow: auto;
 }
 
-.dialog-info .btn {
+.dialog-info > .btn {
     margin-top: auto;
 }
 
@@ -1515,6 +1515,144 @@ textarea {
     }
 
     .dialog-info {
+        padding: 1.25rem;
+    }
+}
+
+/* ================================================================== *
+ * Product page & sharing
+ * ================================================================== */
+
+.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+}
+
+.breadcrumbs a {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.breadcrumbs a:hover {
+    text-decoration: underline;
+}
+
+.product-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+}
+
+.product-detail-gallery {
+    padding: 1.25rem;
+}
+
+.product-detail-info {
+    padding: 2rem;
+}
+
+.product-detail-info .dialog-title {
+    font-size: clamp(1.4rem, 2.6vw, 1.85rem);
+    padding-right: 0;
+}
+
+.product-detail-desc {
+    max-height: none;
+}
+
+.product-detail-info .btn {
+    margin-top: 1rem;
+}
+
+.product-detail-back {
+    margin-top: 1.5rem;
+    text-align: center;
+}
+
+.share-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--line);
+}
+
+.share-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.share-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.share-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.share-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.share-btn[hidden] {
+    display: none;
+}
+
+.dialog-info .share-row .share-btn {
+    margin-top: 0;
+}
+
+.dialog-fullpage {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--primary);
+    text-decoration: none;
+}
+
+.dialog-fullpage:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+    .product-detail {
+        grid-template-columns: 1fr;
+    }
+
+    .product-detail-gallery {
+        padding: 0.75rem;
+    }
+
+    .product-detail-info {
         padding: 1.25rem;
     }
 }

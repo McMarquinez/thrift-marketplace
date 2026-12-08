@@ -101,6 +101,128 @@ const stockLabel = (qty) => {
 
 const humanize = (value) => String(value || '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
+/* Add a product (API shape) to the cart. Guests are sent to log in first. */
+const addProductToCart = (product, { isAuthenticated, loginUrl, cartUrl, redirect }) => {
+    if (!isAuthenticated) {
+        window.location.href = `${loginUrl}?redirect=${encodeURIComponent(redirect)}`;
+        return;
+    }
+
+    const available = Number(product.available_quantity || 0);
+    if (available <= 0) return;
+
+    const cart = getCart();
+    const existing = cart.find((item) => Number(item.product_id) === Number(product.id));
+    if (existing) {
+        if (existing.quantity >= available) {
+            showToast(`Only ${available} available — it's all in your cart. <a href="${cartUrl}">View cart</a>`);
+            return;
+        }
+        existing.quantity += 1;
+        existing.price = Number(product.price || 0);
+        existing.retail_price = Number(product.retail_price || 0);
+        existing.available_quantity = available;
+    } else {
+        cart.push({
+            product_id: Number(product.id),
+            name: product.name,
+            slug: product.slug,
+            price: Number(product.price || 0),
+            retail_price: Number(product.retail_price || 0),
+            image: productImage(product),
+            condition_label: product.condition_label || '',
+            quantity: 1,
+            available_quantity: available,
+        });
+    }
+
+    saveCart(cart);
+    updateCartBadge(cart);
+    showToast(`<strong>Added:</strong> ${escapeHtml(product.name)} <a href="${cartUrl}">View cart →</a>`);
+};
+
+/* Sharing: phone share sheet when available (Messenger, Viber…), else copy the link. */
+const productUrl = (product) => `${window.location.origin}/p/${encodeURIComponent(product.slug)}`;
+
+const shareText = (product) => {
+    const retail = Number(product.retail_price || 0);
+    return `${product.name} — ${formatMoney(product.price)}${retail > 0 ? ` (retail ${formatMoney(retail)})` : ''}`;
+};
+
+const shareRowMarkup = (product) => {
+    const url = productUrl(product);
+    return `
+        <div class="share-row" data-share data-share-url="${escapeHtml(url)}" data-share-title="${escapeHtml(product.name)}" data-share-text="${escapeHtml(shareText(product))}">
+            <span class="share-label">Share with neighbors</span>
+            <div class="share-buttons">
+                <button type="button" class="share-btn" data-share-native ${navigator.share ? '' : 'hidden'}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    Share
+                </button>
+                <button type="button" class="share-btn" data-share-copy>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    <span data-share-copy-label>Copy link</span>
+                </button>
+                <a class="share-btn" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}" target="_blank" rel="noopener">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9Z"/></svg>
+                    Facebook
+                </a>
+            </div>
+        </div>`;
+};
+
+const copyText = async (text) => {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const ok = document.execCommand('copy');
+        field.remove();
+        return ok;
+    }
+};
+
+if (navigator.share) {
+    document.querySelectorAll('[data-share-native]').forEach((button) => { button.hidden = false; });
+}
+
+document.addEventListener('click', async (event) => {
+    const row = event.target.closest('[data-share]');
+    if (!row) return;
+    const url = row.dataset.shareUrl;
+
+    if (event.target.closest('[data-share-native]') && navigator.share) {
+        try {
+            await navigator.share({ title: row.dataset.shareTitle, text: row.dataset.shareText, url });
+        } catch {
+            /* user closed the share sheet */
+        }
+        return;
+    }
+
+    const copyButton = event.target.closest('[data-share-copy]');
+    if (copyButton) {
+        const ok = await copyText(url);
+        const label = copyButton.querySelector('[data-share-copy-label]');
+        if (!ok) {
+            window.prompt('Copy this link:', url);
+            return;
+        }
+        showToast('Link copied — paste it in your group chat.');
+        if (label) {
+            label.textContent = 'Copied!';
+            setTimeout(() => { label.textContent = 'Copy link'; }, 2000);
+        }
+    }
+});
+
 /* Password show/hide on auth pages */
 document.querySelectorAll('[data-toggle-password]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -314,45 +436,15 @@ if (storefrontApp) {
     };
 
     const addToCart = (productId) => {
-        if (!isAuthenticated) {
-            const redirect = `${window.location.pathname}${window.location.search}#shop`;
-            window.location.href = `${loginUrl}?redirect=${encodeURIComponent(redirect)}`;
-            return;
-        }
-
         const product = state.known.get(Number(productId));
         if (!product) return;
-        const available = Number(product.available_quantity || 0);
-        if (available <= 0) return;
-
+        addProductToCart(product, {
+            isAuthenticated,
+            loginUrl,
+            cartUrl,
+            redirect: `${window.location.pathname}${window.location.search}#shop`,
+        });
         state.cart = getCart();
-        const existing = state.cart.find((item) => Number(item.product_id) === Number(product.id));
-        if (existing) {
-            if (existing.quantity >= available) {
-                showToast(`Only ${available} available — it's all in your cart. <a href="${cartUrl}">View cart</a>`);
-                return;
-            }
-            existing.quantity += 1;
-            existing.price = Number(product.price || 0);
-            existing.retail_price = Number(product.retail_price || 0);
-            existing.available_quantity = available;
-        } else {
-            state.cart.push({
-                product_id: Number(product.id),
-                name: product.name,
-                slug: product.slug,
-                price: Number(product.price || 0),
-                retail_price: Number(product.retail_price || 0),
-                image: productImage(product),
-                condition_label: product.condition_label || '',
-                quantity: 1,
-                available_quantity: available,
-            });
-        }
-
-        saveCart(state.cart);
-        updateCartBadge(state.cart);
-        showToast(`<strong>Added:</strong> ${escapeHtml(product.name)} <a href="${cartUrl}">View cart →</a>`);
     };
 
     /* Product quick view */
@@ -393,6 +485,8 @@ if (storefrontApp) {
                     <button type="button" class="btn btn-primary btn-lg btn-block" data-add-to-cart="${product.id}" ${qty > 0 ? '' : 'disabled'}>
                         ${qty > 0 ? 'Add to cart' : 'Sold out'}
                     </button>
+                    ${shareRowMarkup(product)}
+                    <a class="dialog-fullpage" href="${escapeHtml(productUrl(product))}">Open full product page →</a>
                 </div>
             </div>`;
     };
@@ -494,6 +588,42 @@ if (storefrontApp) {
 /* ------------------------------------------------------------------ *
  * Cart & checkout
  * ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ *
+ * Product page (/p/{slug})
+ * ------------------------------------------------------------------ */
+
+const productPage = document.getElementById('productPage');
+
+if (productPage) {
+    let product = null;
+    try {
+        product = JSON.parse(document.getElementById('productData')?.textContent || 'null');
+    } catch {
+        product = null;
+    }
+
+    const context = {
+        isAuthenticated: productPage.dataset.authenticated === '1',
+        loginUrl: productPage.dataset.loginUrl || '/login',
+        cartUrl: productPage.dataset.cartUrl || '/cart',
+        redirect: `${window.location.pathname}${window.location.search}`,
+    };
+
+    productPage.addEventListener('click', (event) => {
+        const addButton = event.target.closest('[data-add-to-cart]');
+        if (addButton && product) {
+            addProductToCart(product, context);
+            return;
+        }
+        const thumb = event.target.closest('[data-thumb]');
+        if (thumb) {
+            const main = document.getElementById('pdMainImage');
+            if (main) main.src = thumb.getAttribute('data-thumb');
+            productPage.querySelectorAll('.thumb').forEach((t) => t.classList.toggle('active', t === thumb));
+        }
+    });
+}
 
 const cartPage = document.getElementById('cartPage');
 

@@ -42,6 +42,7 @@ class ProductCrudController extends CrudController
     {
         CRUD::addClause('withReservedQuantity');
         CRUD::addClause('with', 'images');
+        CRUD::addButtonFromModelFunction('line', 'view_in_shop', 'shopLinkButton', 'beginning');
 
         CRUD::addColumn([
             'name' => 'photo',

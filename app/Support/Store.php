@@ -51,6 +51,16 @@ class Store
         return (string) self::setting('store_name', config('store.name'));
     }
 
+    /**
+     * Peso amount for display: "₱1,299" or "₱99.50".
+     */
+    public static function money(float $amount): string
+    {
+        $decimals = fmod($amount, 1.0) == 0.0 ? 0 : 2;
+
+        return '₱'.number_format($amount, $decimals);
+    }
+
     public static function shippingFee(): float
     {
         $raw = self::setting('shipping_fee', 0);

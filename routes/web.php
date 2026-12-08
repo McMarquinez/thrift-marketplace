@@ -3,12 +3,16 @@
 use App\Http\Controllers\Auth\StorefrontPasswordResetController;
 use App\Http\Controllers\Auth\StorefrontSessionController;
 use App\Http\Controllers\Auth\StorefrontUserRegistrationController;
+use App\Http\Controllers\ProductPageController;
 use App\Http\Controllers\StorefrontCheckoutController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('storefront.index');
 })->name('storefront.home');
+
+// Shareable product page (link previews for Messenger, Facebook, etc.)
+Route::get('/p/{product:slug}', [ProductPageController::class, 'show'])->name('storefront.product');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [StorefrontSessionController::class, 'create'])->name('login');

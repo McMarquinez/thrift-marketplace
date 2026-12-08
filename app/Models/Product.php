@@ -107,10 +107,31 @@ class Product extends Model
      */
     public function coverImageUrl(): ?string
     {
-        $images = $this->relationLoaded('images') ? $this->images : $this->images()->get();
-        $cover = $images->firstWhere('is_primary', true) ?? $images->first();
+        $cover = $this->coverImage();
 
         return $cover ? ProductImage::urlFor($cover->path) : null;
+    }
+
+    /**
+     * Admin list button: opens the shareable shop page (published products only).
+     */
+    public function shopLinkButton(): string
+    {
+        if ($this->status !== self::STATUS_PUBLISHED) {
+            return '';
+        }
+
+        return '<a class="btn btn-sm btn-link" href="'.e(route('storefront.product', $this)).'" target="_blank" rel="noopener" title="Open the shop page to view or copy its link"><i class="la la-external-link-alt"></i> View in shop</a>';
+    }
+
+    /**
+     * The cover photo (the primary one, else the first), or null.
+     */
+    public function coverImage(): ?ProductImage
+    {
+        $images = $this->relationLoaded('images') ? $this->images : $this->images()->get();
+
+        return $images->firstWhere('is_primary', true) ?? $images->first();
     }
 
     public function orderItems(): HasMany
