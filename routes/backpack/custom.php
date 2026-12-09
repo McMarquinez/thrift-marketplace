@@ -24,6 +24,7 @@ Route::group([
     Route::post('order/{id}/mark-paid', 'OrderCrudController@markPaid')->name('admin.order.markPaid');
     Route::crud('payment', 'PaymentCrudController');
     Route::crud('promotion', 'PromotionCrudController');
+    Route::crud('loyalty-transaction', 'LoyaltyTransactionCrudController');
     Route::crud('shipment', 'ShipmentCrudController');
     Route::crud('setting', 'SettingCrudController');
 }); // this should be the absolute last line of this file

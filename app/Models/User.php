@@ -27,6 +27,20 @@ class User extends Authenticatable
     // `is_admin` is deliberately not fillable, so sign-up forms can never set it.
     // Grant it with: php artisan admin:grant {email}
 
+    public function loyaltyTransactions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(LoyaltyTransaction::class);
+    }
+
+    /**
+     * Current rewards points. Can be below zero when a cancelled order's earned
+     * points had already been spent; nothing can be spent until it is back up.
+     */
+    public function loyaltyBalance(): int
+    {
+        return (int) $this->loyaltyTransactions()->sum('points');
+    }
+
     public function isAdmin(): bool
     {
         return (bool) $this->is_admin;

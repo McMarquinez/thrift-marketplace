@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Models\User;
 use App\Support\Store;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -18,15 +19,16 @@ class OrderService
     public function __construct(
         private readonly InventoryService $inventoryService,
         private readonly PromotionService $promotionService,
+        private readonly LoyaltyService $loyaltyService,
     ) {
     }
 
     /**
      * @param array<string, mixed> $payload
      */
-    public function createOrder(array $payload): Order
+    public function createOrder(array $payload, ?User $user = null): Order
     {
-        return DB::transaction(function () use ($payload) {
+        return DB::transaction(function () use ($payload, $user) {
             $normalizedItems = $this->normalizeItems($payload['items']);
             $products = $this->lockAndLoadProducts(array_keys($normalizedItems));
 
@@ -79,20 +81,20 @@ class OrderService
             }
             $promotion = $pricing['promotion'];
             $discountAmount = $pricing['discount'];
-            $total = max(0, round($subtotal + $shippingFee - $discountAmount, 2));
 
             $customer = $this->findOrCreateCustomer($payload);
 
             $order = Order::query()->create([
                 'order_number' => $this->generateOrderNumber(),
                 'customer_id' => $customer->id,
+                'user_id' => $user?->id,
                 'status' => Order::STATUS_PENDING_PAYMENT,
                 'subtotal' => round($subtotal, 2),
                 'shipping_fee' => round($shippingFee, 2),
                 'discount_amount' => round($discountAmount, 2),
                 'promotion_id' => $promotion?->id,
                 'promotion_code' => $promotion?->code,
-                'total' => round($total, 2),
+                'total' => max(0, round($subtotal + $shippingFee - $discountAmount, 2)),
                 'payment_status' => Payment::STATUS_PENDING,
                 'shipping_status' => 'pending',
                 'delivery_method' => $deliveryMethod,
@@ -107,6 +109,24 @@ class OrderService
             foreach ($orderItems as $item) {
                 $order->items()->create($item);
             }
+
+            // Rewards points, applied after promotions and only for signed-in customers.
+            if ($user !== null && (int) ($payload['redeem_points'] ?? 0) > 0) {
+                $redeemed = $this->loyaltyService->redeemForOrder(
+                    $user,
+                    $order,
+                    (int) $payload['redeem_points'],
+                    max(0, $subtotal - $discountAmount),
+                );
+                if ($redeemed['points'] > 0) {
+                    $order->forceFill([
+                        'points_redeemed' => $redeemed['points'],
+                        'points_discount' => $redeemed['discount'],
+                        'total' => max(0, round($subtotal + $shippingFee - $discountAmount - $redeemed['discount'], 2)),
+                    ])->saveQuietly();
+                }
+            }
+            $total = (float) $order->total;
 
             $order->payments()->create([
                 'reference_number' => null,

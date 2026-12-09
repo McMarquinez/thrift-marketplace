@@ -12,7 +12,8 @@ use Throwable;
  * Admin → Settings keys understood here:
  *   store_name, store_tagline, free_delivery_areas, pickup_location,
  *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_url,
- *   addon_max_price
+ *   addon_max_price, loyalty_enabled, loyalty_points_per_100,
+ *   loyalty_point_value, loyalty_max_redeem_percent
  */
 class Store
 {
@@ -69,6 +70,33 @@ class Store
         return is_numeric($raw) ? max(0, (float) $raw) : 0.0;
     }
 
+    public static function loyaltyEnabled(): bool
+    {
+        $raw = self::setting('loyalty_enabled', config('store.loyalty.enabled'));
+
+        return filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? (bool) $raw;
+    }
+
+    public static function loyaltyPointsPer100(): float
+    {
+        return self::nonNegative(self::setting('loyalty_points_per_100', config('store.loyalty.points_per_100')));
+    }
+
+    public static function loyaltyPointValue(): float
+    {
+        return self::nonNegative(self::setting('loyalty_point_value', config('store.loyalty.point_value')));
+    }
+
+    public static function loyaltyMaxRedeemPercent(): float
+    {
+        return min(100.0, self::nonNegative(self::setting('loyalty_max_redeem_percent', config('store.loyalty.max_redeem_percent'))));
+    }
+
+    private static function nonNegative(mixed $raw): float
+    {
+        return is_numeric($raw) ? max(0, (float) $raw) : 0.0;
+    }
+
     /**
      * Highest price of an item suggested as a cart add-on. 0 means no cap.
      */
@@ -113,6 +141,10 @@ class Store
             'gcashNumber' => (string) self::setting('gcash_number', '09XXXXXXXXX'),
             'gcashAccountName' => (string) self::setting('gcash_account_name', self::name()),
             'gcashQrUrl' => self::setting('gcash_qr_url'),
+            'loyaltyEnabled' => self::loyaltyEnabled(),
+            'loyaltyPointsPer100' => self::loyaltyPointsPer100(),
+            'loyaltyPointValue' => self::loyaltyPointValue(),
+            'loyaltyMaxRedeemPercent' => self::loyaltyMaxRedeemPercent(),
         ];
     }
 }

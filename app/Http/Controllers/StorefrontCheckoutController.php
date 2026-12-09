@@ -6,6 +6,7 @@ use App\Exceptions\InsufficientStockException;
 use App\Http\Requests\Api\StoreOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Product;
+use App\Services\LoyaltyService;
 use App\Services\PromotionService;
 use App\Support\Store;
 use App\Services\OrderService;
@@ -19,6 +20,7 @@ class StorefrontCheckoutController extends Controller
     public function __construct(
         private readonly OrderService $orderService,
         private readonly PromotionService $promotionService,
+        private readonly LoyaltyService $loyaltyService,
     ) {
     }
 
@@ -31,6 +33,7 @@ class StorefrontCheckoutController extends Controller
         $data = $request->validate([
             'delivery_method' => ['sometimes', 'string', Rule::in(Store::deliveryMethods())],
             'promo_code' => ['nullable', 'string', 'max:50'],
+            'use_points' => ['sometimes', 'boolean'],
             'items' => ['present', 'array', 'max:100'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
@@ -56,12 +59,26 @@ class StorefrontCheckoutController extends Controller
         $result = $this->promotionService->resolve($lines, $shippingFee, $data['promo_code'] ?? null);
         $promotion = $result['promotion'];
 
+        $itemsAfterDiscount = max(0, $subtotal - $result['discount']);
+        $balance = Store::loyaltyEnabled() ? $request->user()->loyaltyBalance() : 0;
+        $maxPoints = $this->loyaltyService->maxRedeemable($balance, $itemsAfterDiscount);
+        $usePoints = $request->boolean('use_points') ? $maxPoints : 0;
+        $pointsDiscount = $this->loyaltyService->valueOf($usePoints);
+
         return response()->json([
             'data' => [
                 'subtotal' => $subtotal,
                 'shipping_fee' => $shippingFee,
                 'discount_amount' => $result['discount'],
-                'total' => max(0, round($subtotal + $shippingFee - $result['discount'], 2)),
+                'points_redeemed' => $usePoints,
+                'points_discount' => $pointsDiscount,
+                'total' => max(0, round($subtotal + $shippingFee - $result['discount'] - $pointsDiscount, 2)),
+                'loyalty' => Store::loyaltyEnabled() ? [
+                    'balance' => $balance,
+                    'max_redeemable' => $maxPoints,
+                    'max_redeem_value' => $this->loyaltyService->valueOf($maxPoints),
+                    'points_to_earn' => $this->loyaltyService->pointsFor($itemsAfterDiscount - $pointsDiscount),
+                ] : null,
                 'promotion' => $promotion ? [
                     'name' => $promotion->name,
                     'code' => $promotion->code,
@@ -77,7 +94,7 @@ class StorefrontCheckoutController extends Controller
     public function store(StoreOrderRequest $request): JsonResponse
     {
         try {
-            $order = $this->orderService->createOrder($request->validated());
+            $order = $this->orderService->createOrder($request->validated(), $request->user());
 
             return (new OrderResource($order))
                 ->response()

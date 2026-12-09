@@ -643,6 +643,7 @@ if (cartPage) {
         quoteKey: null,
         quoteTimer: null,
         promoError: '',
+        usePoints: false,
     };
 
     const $ = (id) => document.getElementById(id);
@@ -681,6 +682,15 @@ if (cartPage) {
         promoInput: $('promoInput'),
         promoApply: $('promoApply'),
         promoMessage: $('promoMessage'),
+        pointsLine: $('summaryPointsLine'),
+        points: $('summaryPoints'),
+        pointsCount: $('summaryPointsCount'),
+        rewardsBox: $('rewardsBox'),
+        rewardsUseRow: $('rewardsUseRow'),
+        rewardsUse: $('rewardsUse'),
+        rewardsUseText: $('rewardsUseText'),
+        rewardsBalanceText: $('rewardsBalanceText'),
+        rewardsEarnText: $('rewardsEarnText'),
     };
 
     const deliveryMethod = () => refs.form.querySelector('input[name="delivery_method"]:checked')?.value || 'local_delivery';
@@ -721,9 +731,14 @@ if (cartPage) {
         refs.discountLine.classList.toggle('hidden', discount <= 0);
         refs.discount.textContent = `−${formatMoney(discount)}`;
         refs.discountName.textContent = quote?.promotion ? `(${quote.promotion.code || quote.promotion.name})` : '';
-        refs.summaryTotal.textContent = formatMoney(Math.max(0, subtotal + fee - discount));
-        const totalSavings = savings + discount;
-        refs.summarySavings.innerHTML = `You're saving <strong>${formatMoney(totalSavings)}</strong>${discount > 0 ? ' with your discount' : ' compared to retail'}.`;
+        const pointsDiscount = quote ? Number(quote.points_discount || 0) : 0;
+        refs.pointsLine.classList.toggle('hidden', pointsDiscount <= 0);
+        refs.points.textContent = `−${formatMoney(pointsDiscount)}`;
+        refs.pointsCount.textContent = quote?.points_redeemed ? `(${Number(quote.points_redeemed).toLocaleString()} pts)` : '';
+        refs.summaryTotal.textContent = formatMoney(Math.max(0, subtotal + fee - discount - pointsDiscount));
+        renderRewards(quote);
+        const totalSavings = savings + discount + pointsDiscount;
+        refs.summarySavings.innerHTML = `You're saving <strong>${formatMoney(totalSavings)}</strong>${discount + pointsDiscount > 0 ? ' with your discounts' : ' compared to retail'}.`;
         refs.summarySavings.classList.toggle('hidden', totalSavings <= 0);
         renderPromo(quote);
         refs.countLabel.textContent = totalItems > 0 ? `${totalItems} item${totalItems === 1 ? '' : 's'}` : '';
@@ -772,7 +787,32 @@ if (cartPage) {
         state.cart.map((item) => [Number(item.product_id), Number(item.quantity)]),
         deliveryMethod(),
         state.promoCode,
+        state.usePoints,
     ]);
+
+    /* Rewards points: spend them here, and see what this order will earn. */
+    const renderRewards = (quote) => {
+        const loyalty = quote?.loyalty || null;
+        refs.rewardsBox.classList.toggle('hidden', !loyalty || state.cart.length === 0);
+        if (!loyalty) return;
+
+        const canUse = Number(loyalty.max_redeemable) > 0;
+        refs.rewardsUseRow.classList.toggle('hidden', !canUse);
+        refs.rewardsUse.checked = state.usePoints && canUse;
+        refs.rewardsUseText.textContent = `Use ${Number(loyalty.max_redeemable).toLocaleString()} points for −${formatMoney(loyalty.max_redeem_value)}`;
+        refs.rewardsBalanceText.textContent = ` · you have ${Number(loyalty.balance).toLocaleString()}`;
+
+        const earn = Number(loyalty.points_to_earn || 0);
+        refs.rewardsEarnText.textContent = earn > 0
+            ? `You'll earn ${earn.toLocaleString()} points when this order is paid.`
+            : '';
+        refs.rewardsEarnText.classList.toggle('hidden', earn <= 0);
+    };
+
+    refs.rewardsUse.addEventListener('change', () => {
+        state.usePoints = refs.rewardsUse.checked;
+        render();
+    });
 
     const savePromo = (code) => {
         state.promoCode = code;
@@ -823,6 +863,7 @@ if (cartPage) {
                 body: JSON.stringify({
                     delivery_method: deliveryMethod(),
                     promo_code: state.promoCode || null,
+                    use_points: state.usePoints,
                     items: state.cart.map((item) => ({ product_id: Number(item.product_id), quantity: Number(item.quantity) })),
                 }),
             });
@@ -994,6 +1035,7 @@ if (cartPage) {
             payment_method: refs.paymentMethod.value,
             notes: notes || null,
             promo_code: state.promoCode || null,
+            redeem_points: state.usePoints && state.quote?.points_redeemed ? Number(state.quote.points_redeemed) : 0,
             items: state.cart.map((item) => ({ product_id: Number(item.product_id), quantity: Number(item.quantity) })),
         };
 

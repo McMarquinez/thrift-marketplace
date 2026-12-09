@@ -125,6 +125,7 @@
                             <div class="summary-line"><dt>Retail value</dt><dd id="summaryRetail" class="strike">₱0</dd></div>
                             <div class="summary-line"><dt>Subtotal (<span id="summaryItems">0</span> items)</dt><dd id="summarySubtotal">₱0</dd></div>
                             <div class="summary-line"><dt>Delivery</dt><dd id="summaryDelivery">Free</dd></div>
+                            <div id="summaryPointsLine" class="summary-line summary-discount hidden"><dt>Points used <span id="summaryPointsCount" class="muted small"></span></dt><dd id="summaryPoints">−₱0</dd></div>
                             <div id="summaryDiscountLine" class="summary-line summary-discount hidden"><dt>Discount <span id="summaryDiscountName" class="muted small"></span></dt><dd id="summaryDiscount">−₱0</dd></div>
                             <div class="summary-line summary-total"><dt>Total</dt><dd id="summaryTotal">₱0</dd></div>
                         </dl>
@@ -141,6 +142,14 @@
                                 <button id="promoApply" type="button" class="btn btn-outline btn-sm">Apply</button>
                             </div>
                             <p id="promoMessage" class="promo-message hidden" role="status" aria-live="polite"></p>
+                        </div>
+
+                        <div id="rewardsBox" class="rewards-box hidden">
+                            <label id="rewardsUseRow" class="rewards-use hidden">
+                                <input id="rewardsUse" type="checkbox">
+                                <span><span id="rewardsUseText"></span><span id="rewardsBalanceText" class="muted small"></span></span>
+                            </label>
+                            <p id="rewardsEarnText" class="rewards-earn"></p>
                         </div>
 
                         <div id="checkoutStatus" class="form-status hidden" role="status" aria-live="polite"></div>

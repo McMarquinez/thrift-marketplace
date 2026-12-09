@@ -415,6 +415,18 @@ textarea {
     font-size: 0.875rem;
     color: var(--muted);
     font-weight: 500;
+    white-space: nowrap;
+}
+
+.header-nav a {
+    white-space: nowrap;
+}
+
+/* The points chip already shows who's signed in, so the greeting goes first. */
+@media (max-width: 1180px) {
+    .header-greeting:has(+ .points-chip) {
+        display: none;
+    }
 }
 
 .cart-button {
@@ -1898,6 +1910,109 @@ textarea {
 
 .promo-message.info {
     color: var(--muted);
+}
+
+/* Rewards points */
+.points-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.points-chip:hover {
+    background: var(--line);
+}
+
+.rewards-box {
+    margin: 0 0 1rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: 8px;
+    font-size: 0.875rem;
+}
+
+.rewards-use {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.rewards-use input {
+    margin-top: 0.2rem;
+    accent-color: var(--primary);
+}
+
+.rewards-use + .rewards-earn {
+    margin-top: 0.4rem;
+}
+
+.rewards-earn {
+    color: var(--muted);
+    font-size: 0.825rem;
+}
+
+.rewards-balance {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+}
+
+.rewards-points {
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--primary-ink);
+}
+
+.rewards-points span {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+#rewardsPage .card + .card {
+    margin-top: 1.25rem;
+}
+
+.rewards-how {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+    padding-left: 1.1rem;
+    list-style: disc;
+}
+
+.rewards-history {
+    margin-top: 0.4rem;
+}
+
+.rewards-history li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--line);
+}
+
+.rewards-history li:first-child {
+    border-top: 0;
+}
+
+.rewards-history-what {
+    font-weight: 600;
 }
 
 /* Cart "Add these too" strip */

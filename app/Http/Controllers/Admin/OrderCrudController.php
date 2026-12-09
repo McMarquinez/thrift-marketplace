@@ -54,6 +54,7 @@ class OrderCrudController extends CrudController
         CRUD::column('customer_name')->label('Customer');
         CRUD::column('total')->type('number')->prefix('PHP ')->decimals(2);
         CRUD::column('promotion_code')->label('Promo')->default('');
+        CRUD::column('points_redeemed')->label('Points used');
         CRUD::column('payment_status');
         CRUD::column('status');
         CRUD::column('shipping_status');
@@ -87,6 +88,7 @@ class OrderCrudController extends CrudController
         CRUD::field('shipping_fee')->type('number')->attributes(['step' => '0.01', 'min' => 0]);
         CRUD::field('discount_amount')->type('number')->attributes(['step' => '0.01', 'min' => 0]);
         CRUD::field('promotion_code')->label('Promo code used')->attributes(['readonly' => 'readonly']);
+        CRUD::field('points_discount')->label('Paid with points (PHP)')->type('number')->attributes(['readonly' => 'readonly']);
         CRUD::field('total')->type('number')->attributes(['step' => '0.01', 'min' => 0]);
         CRUD::field('status')->type('select_from_array')->options([
             'pending_payment' => 'pending_payment',

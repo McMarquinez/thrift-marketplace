@@ -41,6 +41,17 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/checkout/quote', [StorefrontCheckoutController::class, 'quote'])
         ->name('storefront.checkout.quote');
 
+    Route::get('/rewards', function () {
+        $user = auth()->user();
+        $balance = $user->loyaltyBalance();
+
+        return view('storefront.rewards', [
+            'balance' => $balance,
+            'worth' => app(\App\Services\LoyaltyService::class)->valueOf(max(0, $balance)),
+            'transactions' => $user->loyaltyTransactions()->latest('id')->paginate(20),
+        ]);
+    })->name('storefront.rewards');
+
     Route::get('/order-confirmation', function () {
         return view('storefront.order-confirmation');
     })->name('storefront.confirmation');

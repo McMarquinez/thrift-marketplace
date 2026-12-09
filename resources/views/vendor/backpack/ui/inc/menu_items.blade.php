@@ -11,6 +11,7 @@
 <x-backpack::menu-item title="Payments" icon="la la-credit-card" :link="backpack_url('payment')" />
 <x-backpack::menu-item title="Customers" icon="la la-users" :link="backpack_url('customer')" />
 <x-backpack::menu-item title="Promotions" icon="la la-percent" :link="backpack_url('promotion')" />
+<x-backpack::menu-item title="Rewards points" icon="la la-coins" :link="backpack_url('loyalty-transaction')" />
 
 <li class="nav-title">Fulfillment</li>
 <x-backpack::menu-item title="Shipments" icon="la la-truck" :link="backpack_url('shipment')" />

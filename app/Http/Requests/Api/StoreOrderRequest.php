@@ -24,6 +24,7 @@ class StoreOrderRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['required', 'string', 'max:100'],
             'promo_code' => ['nullable', 'string', 'max:50'],
+            'redeem_points' => ['nullable', 'integer', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],

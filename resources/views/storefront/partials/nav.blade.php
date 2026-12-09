@@ -28,6 +28,12 @@
         <div class="header-actions">
             @auth
                 <span class="header-greeting">Hi, {{ explode(' ', auth()->user()->name)[0] }}</span>
+                @if ($store['loyaltyEnabled'])
+                    <a class="points-chip" href="{{ route('storefront.rewards') }}" title="My rewards">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v9M9.5 9.5h3.75a1.75 1.75 0 0 1 0 3.5h-2.5a1.75 1.75 0 0 0 0 3.5H14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                        {{ number_format(auth()->user()->loyaltyBalance()) }} pts
+                    </a>
+                @endif
                 <form method="POST" action="{{ route('logout') }}" class="inline-form">
                     @csrf
                     <button type="submit" class="btn btn-ghost btn-sm">Log out</button>

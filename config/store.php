@@ -34,5 +34,18 @@ return [
     // price). Override with the `addon_max_price` setting.
     'addon_max_price' => env('STORE_ADDON_MAX_PRICE', 500),
 
+    // Rewards points. Each can be overridden from Admin -> Settings with the
+    // matching key: loyalty_enabled, loyalty_points_per_100,
+    // loyalty_point_value, loyalty_max_redeem_percent.
+    'loyalty' => [
+        'enabled' => env('STORE_LOYALTY_ENABLED', true),
+        // Points earned for every PHP 100 paid for items (not shipping).
+        'points_per_100' => env('STORE_LOYALTY_POINTS_PER_100', 5),
+        // Peso value of one point when spent at checkout.
+        'point_value' => env('STORE_LOYALTY_POINT_VALUE', 1),
+        // Points can pay for at most this % of the items (after promotions).
+        'max_redeem_percent' => env('STORE_LOYALTY_MAX_REDEEM_PERCENT', 50),
+    ],
+
     'contact' => env('STORE_CONTACT', ''),
 ];

@@ -27,12 +27,16 @@ class Order extends Model
     protected $fillable = [
         'order_number',
         'customer_id',
+        'user_id',
         'status',
         'subtotal',
         'shipping_fee',
         'discount_amount',
         'promotion_id',
         'promotion_code',
+        'points_redeemed',
+        'points_discount',
+        'points_earned',
         'total',
         'payment_status',
         'shipping_status',
@@ -53,11 +57,34 @@ class Order extends Model
             'subtotal' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'discount_amount' => 'decimal:2',
+            'points_discount' => 'decimal:2',
+            'points_redeemed' => 'integer',
+            'points_earned' => 'integer',
             'total' => 'decimal:2',
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Points follow the order: earned once paid, returned if it is cancelled,
+        // expires, is refunded, or is deleted.
+        static::updated(function (Order $order): void {
+            if ($order->wasChanged(['status', 'payment_status'])) {
+                app(\App\Services\LoyaltyService::class)->syncOrder($order);
+            }
+        });
+
+        static::deleting(function (Order $order): void {
+            app(\App\Services\LoyaltyService::class)->voidOrder($order, 'deleted');
+        });
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function customer(): BelongsTo
