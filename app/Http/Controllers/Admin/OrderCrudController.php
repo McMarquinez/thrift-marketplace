@@ -7,6 +7,9 @@ use App\Http\Requests\OrderRequest;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\OrderService;
+use App\Services\OrderWorkflow;
+use App\Services\OrderWorkflowException;
+use Illuminate\Http\Request;
 use Prologue\Alerts\Facades\Alert;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
 use Backpack\CRUD\app\Library\CrudPanel\CrudPanelFacade as CRUD;
@@ -47,10 +50,18 @@ class OrderCrudController extends CrudController
     {
         CRUD::addClause('orderBy', 'created_at', 'desc');
 
-        CRUD::addButtonFromView('line', 'mark_paid', 'order_mark_paid', 'beginning');
+        CRUD::addButtonFromView('top', 'process_orders', 'order_process_link', 'end');
         CRUD::addButtonFromView('line', 'open_payment', 'order_open_payment', 'beginning');
+        CRUD::addButtonFromView('line', 'next_step', 'order_next_step', 'beginning');
 
         CRUD::column('order_number');
+        CRUD::addColumn([
+            'name' => 'stage',
+            'label' => 'Stage',
+            'type' => 'closure',
+            'function' => fn ($entry) => OrderWorkflow::stageLabel($entry),
+            'escaped' => true,
+        ]);
         CRUD::column('customer_name')->label('Customer');
         CRUD::column('total')->type('number')->prefix('PHP ')->decimals(2);
         CRUD::column('promotion_code')->label('Promo')->default('');
@@ -126,6 +137,35 @@ class OrderCrudController extends CrudController
     protected function setupUpdateOperation()
     {
         $this->setupCreateOperation();
+    }
+
+    /** One click: move the order to its next step (paid, packed, sent, done). */
+    public function advance(Request $request, int $id): RedirectResponse
+    {
+        $order = Order::query()->findOrFail($id);
+
+        try {
+            $order = app(OrderWorkflow::class)->advance($order, $request->string('from')->toString() ?: null);
+            Alert::success("{$order->order_number}: ".OrderWorkflow::stageLabel($order).'.')->flash();
+        } catch (OrderWorkflowException|InsufficientStockException $exception) {
+            Alert::error($exception->getMessage())->flash();
+        }
+
+        return redirect()->back();
+    }
+
+    public function cancel(int $id): RedirectResponse
+    {
+        $order = Order::query()->findOrFail($id);
+
+        try {
+            $order = app(OrderWorkflow::class)->cancel($order);
+            Alert::success("{$order->order_number} cancelled. Items are back in stock and any points were returned.")->flash();
+        } catch (OrderWorkflowException $exception) {
+            Alert::error($exception->getMessage())->flash();
+        }
+
+        return redirect()->back();
     }
 
     public function markPaid(int $id): RedirectResponse

@@ -309,6 +309,7 @@ section.header-operation h1,
 
 .dash-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
 }
 
@@ -388,6 +389,249 @@ section.header-operation h1,
 .dash-tip i {
     color: var(--tblr-primary);
     margin-right: 0.25rem;
+}
+
+.page-body .container-fluid .dash-section,
+.dash-section {
+    margin: 0 0 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tblr-muted);
+}
+
+.dash-stat.is-clear .dash-stat-value { color: var(--tblr-muted); }
+.dash-stat.is-clear .dash-stat-icon { background: var(--tblr-gray-100); color: var(--tblr-muted); }
+
+.dash-perf-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin: 2rem 0 0.75rem;
+}
+
+.dash-compare {
+    margin: 0.15rem 0 0;
+    font-size: 0.8rem;
+    color: var(--tblr-muted);
+}
+
+.dash-range {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--tblr-gray-100);
+}
+
+.dash-range a {
+    padding: 0.35rem 0.8rem;
+    border-radius: 7px;
+    font-size: 0.825rem;
+    font-weight: 600;
+    color: var(--tblr-muted);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dash-range a:hover { color: var(--tblr-body-color); }
+
+.dash-range a.active {
+    background: #fff;
+    color: var(--tblr-body-color);
+    box-shadow: 0 1px 3px rgba(16, 32, 26, 0.12);
+}
+
+.dash-kpi .card-body { padding: 1.25rem; }
+
+.dash-kpi-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.6rem;
+}
+
+.dash-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.dash-delta.is-up { background: #e8f6ec; color: #15803d; }
+.dash-delta.is-down { background: #fdecec; color: #b91c1c; }
+.dash-delta.is-flat { background: var(--tblr-gray-100); color: var(--tblr-muted); }
+
+.dash-prev { margin-top: 0.1rem; }
+
+.dash-footnote {
+    margin: 0.6rem 0 0;
+    font-size: 0.8rem;
+    color: var(--tblr-muted);
+}
+
+/* Daily sales columns: one hue, thin bars from a single baseline. */
+.dash-chart {
+    position: relative;
+    height: 220px;
+    margin: 0.5rem 0 1.75rem 3.25rem;
+}
+
+.dash-chart-grid,
+.dash-chart-bars {
+    position: absolute;
+    inset: 0;
+}
+
+.dash-chart-gridline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--tblr-border-color);
+}
+
+.dash-chart-gridline span {
+    position: absolute;
+    right: calc(100% + 0.5rem);
+    top: -0.55rem;
+    font-size: 0.7rem;
+    color: var(--tblr-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.dash-chart-bars {
+    display: grid;
+    grid-template-columns: repeat(var(--days), 1fr);
+    align-items: end;
+}
+
+.dash-chart-col {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    height: 100%;
+    cursor: default;
+    outline: none;
+}
+
+.dash-chart-col:hover,
+.dash-chart-col:focus-visible {
+    background: rgba(15, 92, 71, 0.05);
+}
+
+.dash-chart-bar {
+    width: 70%;
+    max-width: 24px;
+    border-radius: 4px 4px 0 0;
+    background: var(--tblr-primary);
+}
+
+.dash-chart-col.is-before .dash-chart-bar { background: #9cc7b8; }
+.dash-chart-col:hover .dash-chart-bar,
+.dash-chart-col:focus-visible .dash-chart-bar { filter: brightness(1.15); }
+
+.dash-chart-x {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    font-size: 0.7rem;
+    color: var(--tblr-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-chart-tip {
+    position: absolute;
+    top: -0.5rem;
+    transform: translate(-50%, -100%);
+    display: flex;
+    flex-direction: column;
+    padding: 0.4rem 0.6rem;
+    border-radius: 8px;
+    background: #10201a;
+    color: #fff;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.dash-chart-tip strong { font-size: 0.9rem; }
+.dash-chart-tip span { opacity: 0.75; }
+
+.dash-table-toggle summary {
+    font-size: 0.8rem;
+    color: var(--tblr-muted);
+    cursor: pointer;
+}
+
+.dash-meter {
+    height: 8px;
+    margin: 0.6rem 0 0.25rem;
+    border-radius: 999px;
+    background: var(--tblr-gray-100);
+    overflow: hidden;
+}
+
+.dash-meter span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--tblr-primary);
+}
+
+.dash-facts {
+    margin: 1.25rem 0 0;
+}
+
+.dash-facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--tblr-border-color);
+    font-size: 0.85rem;
+}
+
+.dash-facts > div:first-child { border-top: 0; }
+.dash-facts dt { font-weight: 500; color: var(--tblr-muted); }
+.dash-facts dd { margin: 0; font-weight: 700; text-align: right; white-space: nowrap; }
+
+.dash-num-table td.text-end,
+.dash-num-table th.text-end { font-variant-numeric: tabular-nums; }
+
+.dash-hbars {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.9rem;
+}
+
+.dash-hbar-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.3rem;
+}
+
+.dash-hbar-track {
+    height: 10px;
+    border-radius: 0 4px 4px 0;
+}
+
+.dash-hbar-track span {
+    display: block;
+    height: 100%;
+    min-width: 2px;
+    border-radius: 0 4px 4px 0;
+    background: var(--tblr-primary);
 }
 
 /* ---------- Product photos (list thumbnail + form field) ---------- */
@@ -531,4 +775,36 @@ section.header-operation h1,
     color: #fff;
     font-size: 0.7rem;
     font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ *
+ * Process orders
+ * ------------------------------------------------------------------ */
+
+.process-tabs {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.process-tabs .nav-link {
+    border: 1px solid var(--tblr-border-color, #e2e7e4);
+    background: #fff;
+}
+
+.process-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.process-table td {
+    vertical-align: top;
+}
+
+.process-notes,
+.process-address {
+    max-width: 260px;
+    white-space: normal;
 }
