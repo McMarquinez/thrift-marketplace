@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/products', [CatalogController::class, 'products']);
+// Before the slug route so "add-ons" is not read as a product slug.
+Route::get('/products/add-ons', [CatalogController::class, 'addOns']);
 Route::get('/products/{product:slug}', [CatalogController::class, 'showProduct']);
 Route::get('/categories', [CatalogController::class, 'categories']);
 Route::get('/brands', [CatalogController::class, 'brands']);

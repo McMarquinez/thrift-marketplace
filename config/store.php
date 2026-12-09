@@ -30,5 +30,9 @@ return [
     // Where customers collect "pickup" orders. Override with `pickup_location`.
     'pickup_location' => env('STORE_PICKUP_LOCATION', 'Our home in the subdivision — we will message you the exact spot.'),
 
+    // Cart "Add these too" strip only suggests items up to this price (0 = any
+    // price). Override with the `addon_max_price` setting.
+    'addon_max_price' => env('STORE_ADDON_MAX_PRICE', 500),
+
     'contact' => env('STORE_CONTACT', ''),
 ];

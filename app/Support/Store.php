@@ -11,7 +11,8 @@ use Throwable;
  *
  * Admin → Settings keys understood here:
  *   store_name, store_tagline, free_delivery_areas, pickup_location,
- *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_url
+ *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_url,
+ *   addon_max_price
  */
 class Store
 {
@@ -64,6 +65,16 @@ class Store
     public static function shippingFee(): float
     {
         $raw = self::setting('shipping_fee', 0);
+
+        return is_numeric($raw) ? max(0, (float) $raw) : 0.0;
+    }
+
+    /**
+     * Highest price of an item suggested as a cart add-on. 0 means no cap.
+     */
+    public static function addOnMaxPrice(): float
+    {
+        $raw = self::setting('addon_max_price', config('store.addon_max_price'));
 
         return is_numeric($raw) ? max(0, (float) $raw) : 0.0;
     }

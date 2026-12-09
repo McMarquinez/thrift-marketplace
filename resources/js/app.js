@@ -629,7 +629,7 @@ const cartPage = document.getElementById('cartPage');
 
 if (cartPage) {
     const shippingFee = Number(cartPage.dataset.shippingFee || 0);
-    const state = { cart: getCart(), submitting: false };
+    const state = { cart: getCart(), submitting: false, addOns: [], addOnsKey: null };
 
     const $ = (id) => document.getElementById(id);
     const refs = {
@@ -654,6 +654,8 @@ if (cartPage) {
         notes: $('checkoutNotes'),
         button: $('checkoutButton'),
         clear: $('clearCartButton'),
+        addOns: $('cartAddOns'),
+        addOnsList: $('cartAddOnsList'),
     };
 
     const deliveryMethod = () => refs.form.querySelector('input[name="delivery_method"]:checked')?.value || 'local_delivery';
@@ -726,7 +728,78 @@ if (cartPage) {
         }).join('');
 
         updateCartBadge(state.cart);
+        renderAddOns();
+        loadAddOns();
     };
+
+    /* "Add these too": small in-stock extras not already in the cart. */
+    const renderAddOns = () => {
+        const inCart = new Set(state.cart.map((item) => Number(item.product_id)));
+        const suggestions = state.addOns.filter((product) => !inCart.has(Number(product.id)));
+        const show = state.cart.length > 0 && suggestions.length > 0;
+
+        refs.addOns.classList.toggle('hidden', !show);
+        if (!show) {
+            refs.addOnsList.innerHTML = '';
+            return;
+        }
+
+        refs.addOnsList.innerHTML = suggestions.map((product) => {
+            const image = productImage(product);
+            const retail = Number(product.retail_price || 0);
+            return `
+                <article class="addon-card">
+                    <a class="addon-thumb" href="/p/${encodeURIComponent(product.slug)}">
+                        ${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy">` : placeholderMarkup(product.name)}
+                        ${Number(product.savings_percent) > 0 ? `<span class="badge-save">-${Number(product.savings_percent)}%</span>` : ''}
+                    </a>
+                    <a class="addon-name" href="/p/${encodeURIComponent(product.slug)}">${escapeHtml(product.name)}</a>
+                    <div class="price price-sm">
+                        <span class="price-now">${formatMoney(product.price)}</span>
+                        ${retail > 0 ? `<span class="price-was"><span class="sr-only">Retail price </span>${formatMoney(retail)}</span>` : ''}
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm btn-block" data-addon-id="${product.id}" aria-label="Add ${escapeHtml(product.name)} to cart">+ Add</button>
+                </article>`;
+        }).join('');
+    };
+
+    const loadAddOns = async () => {
+        if (state.cart.length === 0) return;
+        const ids = state.cart.map((item) => Number(item.product_id)).sort((a, b) => a - b);
+        const key = ids.join(',');
+        if (key === state.addOnsKey) return;
+        state.addOnsKey = key;
+
+        try {
+            const response = await fetch(`/api/products/add-ons?limit=4&exclude=${encodeURIComponent(key)}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok || state.addOnsKey !== key) return;
+            const json = await response.json();
+            state.addOns = Array.isArray(json.data) ? json.data : [];
+            renderAddOns();
+        } catch {
+            /* suggestions are optional: keep the cart working without them */
+        }
+    };
+
+    refs.addOnsList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-addon-id]');
+        if (!button) return;
+        const product = state.addOns.find((row) => Number(row.id) === Number(button.dataset.addonId));
+        if (!product || Number(product.available_quantity) <= 0) return;
+
+        state.cart.push({
+            product_id: Number(product.id),
+            name: product.name,
+            slug: product.slug,
+            price: Number(product.price || 0),
+            retail_price: Number(product.retail_price || 0),
+            image: productImage(product),
+            condition_label: product.condition_label || '',
+            quantity: 1,
+            available_quantity: Number(product.available_quantity),
+        });
+        persist();
+    });
 
     const persist = () => {
         saveCart(state.cart);

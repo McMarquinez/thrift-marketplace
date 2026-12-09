@@ -32,6 +32,14 @@
                         <div id="cartItems" class="cart-items"></div>
                     </section>
 
+                    <section id="cartAddOns" class="card addons hidden" aria-labelledby="cartAddOnsTitle">
+                        <div class="card-head">
+                            <h2 id="cartAddOnsTitle" class="card-title">Add these too</h2>
+                            <span class="muted small">Little extras, delivered with this order</span>
+                        </div>
+                        <div id="cartAddOnsList" class="addon-list"></div>
+                    </section>
+
                     <form id="checkoutForm" class="card checkout-form" novalidate>
                         <h2 class="card-title">Delivery</h2>
                         <fieldset class="option-group">

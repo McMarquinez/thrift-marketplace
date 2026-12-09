@@ -10,6 +10,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
+use App\Support\Store;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 
@@ -68,6 +69,58 @@ class CatalogController extends Controller
         $perPage = min(max((int) $request->input('per_page', 24), 1), 60);
 
         return ProductResource::collection($query->paginate($perPage)->withQueryString());
+    }
+
+    /**
+     * Small, in-stock extras to suggest in the cart ("Add these too").
+     *
+     * Query: exclude=1,2,3 (product ids already in the cart), limit (1–8, default 4).
+     * Products from the same categories as the cart come first, then the biggest
+     * savings, then the cheapest. Only items up to the add-on price cap are offered.
+     */
+    public function addOns(Request $request)
+    {
+        $exclude = collect(explode(',', (string) $request->input('exclude', '')))
+            ->map(fn ($id) => (int) trim($id))
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->take(100)
+            ->values()
+            ->all();
+
+        $limit = min(max((int) $request->input('limit', 4), 1), 8);
+
+        $cartCategoryIds = $exclude === []
+            ? []
+            : Product::query()->whereIn('id', $exclude)->whereNotNull('category_id')->distinct()->pluck('category_id')->all();
+
+        $query = Product::query()
+            ->published()
+            ->available()
+            ->with([
+                'category:id,name,slug',
+                'brand:id,name,slug',
+                'images:id,product_id,path,alt_text,sort_order,is_primary',
+            ])
+            ->withReservedQuantity()
+            ->whereNotIn('id', $exclude);
+
+        $maxPrice = Store::addOnMaxPrice();
+        if ($maxPrice > 0) {
+            $query->where('price', '<=', $maxPrice);
+        }
+
+        if ($cartCategoryIds !== []) {
+            $placeholders = implode(',', array_fill(0, count($cartCategoryIds), '?'));
+            $query->orderByRaw("CASE WHEN category_id IN ({$placeholders}) THEN 0 ELSE 1 END", $cartCategoryIds);
+        }
+
+        $query
+            ->orderByRaw('(COALESCE(compare_at_price, price) - price) * 1.0 / CASE WHEN COALESCE(compare_at_price, price) > 0 THEN COALESCE(compare_at_price, price) ELSE 1 END DESC')
+            ->orderBy('price')
+            ->orderByDesc('id');
+
+        return ProductResource::collection($query->limit($limit)->get());
     }
 
     public function showProduct(Product $product)
