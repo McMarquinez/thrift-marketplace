@@ -11,11 +11,14 @@ use App\Models\Setting;
 use App\Support\Store;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
-    public function __construct(private readonly InventoryService $inventoryService)
-    {
+    public function __construct(
+        private readonly InventoryService $inventoryService,
+        private readonly PromotionService $promotionService,
+    ) {
     }
 
     /**
@@ -29,6 +32,7 @@ class OrderService
 
             $subtotal = 0.0;
             $orderItems = [];
+            $promotionLines = [];
 
             foreach ($normalizedItems as $productId => $quantity) {
                 $product = $products[$productId] ?? null;
@@ -45,6 +49,7 @@ class OrderService
 
                 $lineSubtotal = (float) $product->price * $quantity;
                 $subtotal += $lineSubtotal;
+                $promotionLines[] = ['category_id' => $product->category_id, 'subtotal' => $lineSubtotal];
 
                 $orderItems[] = [
                     'product_id' => (int) $product->id,
@@ -62,7 +67,18 @@ class OrderService
             if ($shippingAddress === '' && $deliveryMethod === Store::DELIVERY_PICKUP) {
                 $shippingAddress = 'Pickup';
             }
-            $discountAmount = 0.0;
+
+            $pricing = $this->promotionService->resolve(
+                $promotionLines,
+                $shippingFee,
+                $payload['promo_code'] ?? null,
+                lock: true,
+            );
+            if ($pricing['code_error'] !== null) {
+                throw ValidationException::withMessages(['promo_code' => $pricing['code_error']]);
+            }
+            $promotion = $pricing['promotion'];
+            $discountAmount = $pricing['discount'];
             $total = max(0, round($subtotal + $shippingFee - $discountAmount, 2));
 
             $customer = $this->findOrCreateCustomer($payload);
@@ -74,6 +90,8 @@ class OrderService
                 'subtotal' => round($subtotal, 2),
                 'shipping_fee' => round($shippingFee, 2),
                 'discount_amount' => round($discountAmount, 2),
+                'promotion_id' => $promotion?->id,
+                'promotion_code' => $promotion?->code,
                 'total' => round($total, 2),
                 'payment_status' => Payment::STATUS_PENDING,
                 'shipping_status' => 'pending',

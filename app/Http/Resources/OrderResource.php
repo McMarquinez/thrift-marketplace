@@ -30,6 +30,10 @@ class OrderResource extends JsonResource
                 'subtotal' => (float) $this->subtotal,
                 'shipping_fee' => (float) $this->shipping_fee,
                 'discount_amount' => (float) $this->discount_amount,
+                'promotion' => $this->promotion_id ? [
+                    'name' => $this->promotion?->name,
+                    'code' => $this->promotion_code,
+                ] : null,
                 'total' => (float) $this->total,
             ],
             'expires_at' => optional($this->expires_at)?->toISOString(),

@@ -31,6 +31,8 @@ class Order extends Model
         'subtotal',
         'shipping_fee',
         'discount_amount',
+        'promotion_id',
+        'promotion_code',
         'total',
         'payment_status',
         'shipping_status',
@@ -66,6 +68,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function promotion(): BelongsTo
+    {
+        return $this->belongsTo(Promotion::class);
     }
 
     public function payments(): HasMany

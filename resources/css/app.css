@@ -1840,6 +1840,66 @@ textarea {
     }
 }
 
+/* Promo code box in the order summary */
+.summary-discount dd {
+    color: var(--save);
+    font-weight: 700;
+}
+
+.promo-box {
+    margin: 0.85rem 0 1rem;
+}
+
+.promo-entry {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.promo-entry input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+}
+
+.promo-entry input::placeholder {
+    text-transform: none;
+}
+
+.promo-applied {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: 8px;
+    background: var(--primary-soft);
+}
+
+.promo-tag {
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: var(--primary-ink);
+}
+
+.promo-message {
+    margin-top: 0.45rem;
+    font-size: 0.825rem;
+}
+
+.promo-message.error {
+    color: #b42318;
+}
+
+.promo-message.info {
+    color: var(--muted);
+}
+
 /* Cart "Add these too" strip */
 .addon-list {
     display: grid;

@@ -38,6 +38,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/checkout', [StorefrontCheckoutController::class, 'store'])
         ->name('storefront.checkout');
 
+    Route::post('/checkout/quote', [StorefrontCheckoutController::class, 'quote'])
+        ->name('storefront.checkout.quote');
+
     Route::get('/order-confirmation', function () {
         return view('storefront.order-confirmation');
     })->name('storefront.confirmation');

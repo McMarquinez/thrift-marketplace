@@ -23,6 +23,7 @@ class StoreOrderRequest extends FormRequest
             'shipping_address' => ['required_unless:delivery_method,'.Store::DELIVERY_PICKUP, 'nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['required', 'string', 'max:100'],
+            'promo_code' => ['nullable', 'string', 'max:50'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],

@@ -629,7 +629,21 @@ const cartPage = document.getElementById('cartPage');
 
 if (cartPage) {
     const shippingFee = Number(cartPage.dataset.shippingFee || 0);
-    const state = { cart: getCart(), submitting: false, addOns: [], addOnsKey: null };
+    const PROMO_KEY = 'tm_promo';
+    const readPromo = () => {
+        try { return localStorage.getItem(PROMO_KEY) || ''; } catch { return ''; }
+    };
+    const state = {
+        cart: getCart(),
+        submitting: false,
+        addOns: [],
+        addOnsKey: null,
+        promoCode: readPromo(),
+        quote: null,
+        quoteKey: null,
+        quoteTimer: null,
+        promoError: '',
+    };
 
     const $ = (id) => document.getElementById(id);
     const refs = {
@@ -656,6 +670,17 @@ if (cartPage) {
         clear: $('clearCartButton'),
         addOns: $('cartAddOns'),
         addOnsList: $('cartAddOnsList'),
+        discountLine: $('summaryDiscountLine'),
+        discount: $('summaryDiscount'),
+        discountName: $('summaryDiscountName'),
+        promoApplied: $('promoApplied'),
+        promoAppliedCode: $('promoAppliedCode'),
+        promoAppliedLabel: $('promoAppliedLabel'),
+        promoRemove: $('promoRemove'),
+        promoEntry: $('promoEntry'),
+        promoInput: $('promoInput'),
+        promoApply: $('promoApply'),
+        promoMessage: $('promoMessage'),
     };
 
     const deliveryMethod = () => refs.form.querySelector('input[name="delivery_method"]:checked')?.value || 'local_delivery';
@@ -689,9 +714,18 @@ if (cartPage) {
             ? (shippingFee > 0 ? formatMoney(shippingFee) : 'To be confirmed')
             : 'Free';
         refs.summaryDelivery.classList.toggle('text-save', fee === 0 && method !== 'shipping');
-        refs.summaryTotal.textContent = formatMoney(subtotal + fee);
-        refs.summarySavings.innerHTML = `You're saving <strong>${formatMoney(savings)}</strong> compared to retail.`;
-        refs.summarySavings.classList.toggle('hidden', savings <= 0);
+        // The discount comes from the server quote, and only while it matches this cart.
+        const quoteKey = currentQuoteKey();
+        const quote = state.quote && state.quoteKey === quoteKey ? state.quote : null;
+        const discount = quote ? Number(quote.discount_amount || 0) : 0;
+        refs.discountLine.classList.toggle('hidden', discount <= 0);
+        refs.discount.textContent = `−${formatMoney(discount)}`;
+        refs.discountName.textContent = quote?.promotion ? `(${quote.promotion.code || quote.promotion.name})` : '';
+        refs.summaryTotal.textContent = formatMoney(Math.max(0, subtotal + fee - discount));
+        const totalSavings = savings + discount;
+        refs.summarySavings.innerHTML = `You're saving <strong>${formatMoney(totalSavings)}</strong>${discount > 0 ? ' with your discount' : ' compared to retail'}.`;
+        refs.summarySavings.classList.toggle('hidden', totalSavings <= 0);
+        renderPromo(quote);
         refs.countLabel.textContent = totalItems > 0 ? `${totalItems} item${totalItems === 1 ? '' : 's'}` : '';
         refs.clear.classList.toggle('hidden', totalItems === 0);
         refs.button.disabled = totalItems === 0 || state.submitting;
@@ -730,7 +764,110 @@ if (cartPage) {
         updateCartBadge(state.cart);
         renderAddOns();
         loadAddOns();
+        if (quoteKey !== state.quoteKey) scheduleQuote();
     };
+
+    /* Promotions: automatic sales and typed codes, priced by the server. */
+    const currentQuoteKey = () => JSON.stringify([
+        state.cart.map((item) => [Number(item.product_id), Number(item.quantity)]),
+        deliveryMethod(),
+        state.promoCode,
+    ]);
+
+    const savePromo = (code) => {
+        state.promoCode = code;
+        try {
+            if (code) localStorage.setItem(PROMO_KEY, code); else localStorage.removeItem(PROMO_KEY);
+        } catch { /* ignore */ }
+    };
+
+    const setPromoMessage = (message, type) => {
+        refs.promoMessage.textContent = message || '';
+        refs.promoMessage.className = `promo-message ${type || ''} ${message ? '' : 'hidden'}`;
+    };
+
+    const renderPromo = (quote) => {
+        const promotion = quote?.promotion || null;
+        const codeApplied = Boolean(promotion && promotion.code && promotion.code === state.promoCode);
+        refs.promoApplied.classList.toggle('hidden', !promotion);
+        refs.promoEntry.classList.toggle('hidden', codeApplied);
+        if (promotion) {
+            refs.promoAppliedCode.textContent = promotion.code || promotion.name;
+            refs.promoAppliedLabel.textContent = promotion.label + (promotion.description ? ` · ${promotion.description}` : '');
+        }
+        // Automatic sales can't be removed; a typed code can.
+        refs.promoRemove.classList.toggle('hidden', !codeApplied);
+
+        if (state.promoError) setPromoMessage(state.promoError, 'error');
+        else if (!quote) return;
+        else if (quote.notice) setPromoMessage(quote.notice, 'info');
+        else setPromoMessage('', '');
+    };
+
+    const scheduleQuote = () => {
+        clearTimeout(state.quoteTimer);
+        state.quoteTimer = setTimeout(fetchQuote, 200);
+    };
+
+    const fetchQuote = async () => {
+        const key = currentQuoteKey();
+        if (state.cart.length === 0) {
+            state.quote = null;
+            state.quoteKey = key;
+            return;
+        }
+        try {
+            const response = await fetch('/checkout/quote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
+                body: JSON.stringify({
+                    delivery_method: deliveryMethod(),
+                    promo_code: state.promoCode || null,
+                    items: state.cart.map((item) => ({ product_id: Number(item.product_id), quantity: Number(item.quantity) })),
+                }),
+            });
+            if (!response.ok || key !== currentQuoteKey()) return;
+            const json = await response.json();
+            if (json.data?.promo_error) {
+                // Drop a code that doesn't work so it can't block checkout; keep the reason on screen.
+                state.promoError = json.data.promo_error;
+                savePromo('');
+                render();
+                return;
+            }
+            state.quote = json.data || null;
+            state.quoteKey = key;
+            render();
+        } catch {
+            /* keep showing undiscounted totals; checkout re-prices on the server */
+        }
+    };
+
+    const applyPromo = () => {
+        const code = refs.promoInput.value.trim().toUpperCase();
+        if (!code) {
+            setPromoMessage('Enter a promo code first.', 'error');
+            return;
+        }
+        state.promoError = '';
+        savePromo(code);
+        refs.promoInput.value = '';
+        render();
+    };
+
+    refs.promoApply.addEventListener('click', applyPromo);
+    refs.promoInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            applyPromo();
+        }
+    });
+    refs.promoRemove.addEventListener('click', () => {
+        state.promoError = '';
+        savePromo('');
+        setPromoMessage('', '');
+        render();
+    });
 
     /* "Add these too": small in-stock extras not already in the cart. */
     const renderAddOns = () => {
@@ -856,6 +993,7 @@ if (cartPage) {
             shipping_address: method === 'pickup' ? (refs.address.value.trim() || null) : refs.address.value.trim(),
             payment_method: refs.paymentMethod.value,
             notes: notes || null,
+            promo_code: state.promoCode || null,
             items: state.cart.map((item) => ({ product_id: Number(item.product_id), quantity: Number(item.quantity) })),
         };
 
@@ -879,6 +1017,7 @@ if (cartPage) {
             }
 
             const orderNumber = json?.data?.order_number || '';
+            savePromo('');
             state.cart = [];
             saveCart(state.cart);
             updateCartBadge(state.cart);
