@@ -46,7 +46,7 @@ class AdminAccessTest extends TestCase
         $this->actingAs(User::factory()->admin()->create(), backpack_guard_name())
             ->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Awaiting GCash payment')
+            ->assertSee('Awaiting payment')
             ->assertSee('Recent orders')
             ->assertSee('Running low')
             ->assertDontSee('Getting Started');

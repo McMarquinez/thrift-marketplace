@@ -22,6 +22,10 @@ Route::group([
     Route::crud('customer', 'CustomerCrudController');
     Route::crud('order', 'OrderCrudController');
     Route::post('order/{id}/mark-paid', 'OrderCrudController@markPaid')->name('admin.order.markPaid');
+    Route::post('order/{id}/advance', 'OrderCrudController@advance')->name('admin.order.advance');
+    Route::post('order/{id}/cancel', 'OrderCrudController@cancel')->name('admin.order.cancel');
+    Route::get('process-orders', 'ProcessOrdersController@index')->name('admin.process-orders');
+    Route::post('process-orders/advance', 'ProcessOrdersController@advance')->name('admin.process-orders.advance');
     Route::crud('payment', 'PaymentCrudController');
     Route::crud('promotion', 'PromotionCrudController');
     Route::crud('loyalty-transaction', 'LoyaltyTransactionCrudController');

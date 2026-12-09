@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\InsufficientStockException;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Shipment;
+use App\Support\Store;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The steps an order goes through after checkout, with one obvious "next
+ * step" at each point so the shop can process orders with a click:
+ *
+ *   waiting for payment → paid → packed → out / ready / shipped → completed
+ *
+ * Labels follow the delivery method (local delivery, pickup or courier).
+ */
+class OrderWorkflow
+{
+    public const STAGE_PAYMENT = 'payment';
+    public const STAGE_PACK = 'pack';
+    public const STAGE_SEND = 'send';
+    public const STAGE_OUT = 'out';
+    public const STAGE_DONE = 'done';
+
+    /** Stage => statuses in it. */
+    public const STAGES = [
+        self::STAGE_PAYMENT => [Order::STATUS_PENDING_PAYMENT],
+        self::STAGE_PACK => [Order::STATUS_PAID, Order::STATUS_PROCESSING],
+        self::STAGE_SEND => [Order::STATUS_PACKED],
+        self::STAGE_OUT => [Order::STATUS_SHIPPED],
+        self::STAGE_DONE => [Order::STATUS_COMPLETED],
+    ];
+
+    /** Statuses whose stock was already taken off the shelf (paid, not yet done). */
+    private const STOCK_DEDUCTED = [Order::STATUS_PAID, Order::STATUS_PROCESSING, Order::STATUS_PACKED];
+
+    public function __construct(
+        private readonly OrderService $orderService,
+        private readonly InventoryService $inventoryService,
+    ) {
+    }
+
+    /** @return array<string, string> stage => heading for the Process orders tabs */
+    public static function stageTitles(): array
+    {
+        return [
+            self::STAGE_PAYMENT => 'Check payment',
+            self::STAGE_PACK => 'To pack',
+            self::STAGE_SEND => 'To send / hand over',
+            self::STAGE_OUT => 'Out / waiting for pickup',
+            self::STAGE_DONE => 'Completed',
+        ];
+    }
+
+    public static function stageOf(Order $order): ?string
+    {
+        foreach (self::STAGES as $stage => $statuses) {
+            if (in_array($order->status, $statuses, true)) {
+                return $stage;
+            }
+        }
+
+        return null;
+    }
+
+    /** Where the order is, in shop words. */
+    public static function stageLabel(Order $order): string
+    {
+        $pickup = $order->delivery_method === Store::DELIVERY_PICKUP;
+        $courier = $order->delivery_method === Store::DELIVERY_SHIPPING;
+
+        return match ($order->status) {
+            Order::STATUS_PENDING_PAYMENT => $order->expires_at !== null && $order->expires_at->isPast()
+                ? 'Payment window passed'
+                : 'Waiting for payment',
+            Order::STATUS_PAID, Order::STATUS_PROCESSING => 'Paid · to pack',
+            Order::STATUS_PACKED => $pickup ? 'Packed · to hand over' : ($courier ? 'Packed · to ship' : 'Packed · to deliver'),
+            Order::STATUS_SHIPPED => $pickup ? 'Ready for pickup' : ($courier ? 'Shipped' : 'Out for delivery'),
+            Order::STATUS_COMPLETED => 'Completed',
+            Order::STATUS_CANCELLED => 'Cancelled',
+            Order::STATUS_EXPIRED => 'Expired',
+            default => ucfirst(str_replace('_', ' ', (string) $order->status)),
+        };
+    }
+
+    /**
+     * The one thing to do next, or null when the order is finished.
+     *
+     * @return array{status: string, label: string, icon: string}|null
+     */
+    public static function nextStep(Order $order): ?array
+    {
+        $pickup = $order->delivery_method === Store::DELIVERY_PICKUP;
+        $courier = $order->delivery_method === Store::DELIVERY_SHIPPING;
+
+        return match ($order->status) {
+            Order::STATUS_PENDING_PAYMENT => ['status' => Order::STATUS_PAID, 'label' => 'Mark paid', 'icon' => 'la-check'],
+            Order::STATUS_PAID, Order::STATUS_PROCESSING => ['status' => Order::STATUS_PACKED, 'label' => 'Mark packed', 'icon' => 'la-box'],
+            Order::STATUS_PACKED => [
+                'status' => Order::STATUS_SHIPPED,
+                'label' => $pickup ? 'Ready for pickup' : ($courier ? 'Mark shipped' : 'Out for delivery'),
+                'icon' => $pickup ? 'la-store' : 'la-truck',
+            ],
+            Order::STATUS_SHIPPED => [
+                'status' => Order::STATUS_COMPLETED,
+                'label' => $pickup ? 'Picked up' : 'Mark delivered',
+                'icon' => 'la-flag-checkered',
+            ],
+            default => null,
+        };
+    }
+
+    public static function canCancel(Order $order): bool
+    {
+        return in_array($order->status, [Order::STATUS_PENDING_PAYMENT, ...self::STOCK_DEDUCTED], true);
+    }
+
+    /**
+     * Move an order one step forward. $from is the status the admin saw, so a
+     * double click or a stale page can't skip a step.
+     *
+     * @throws OrderWorkflowException
+     * @throws InsufficientStockException
+     */
+    public function advance(Order $order, ?string $from = null): Order
+    {
+        if ($from !== null && $order->status !== $from) {
+            throw new OrderWorkflowException("{$order->order_number} was already moved to \"".self::stageLabel($order).'".');
+        }
+
+        $next = self::nextStep($order);
+        if ($next === null) {
+            throw new OrderWorkflowException("{$order->order_number} has no next step (".self::stageLabel($order).').');
+        }
+
+        if ($order->status === Order::STATUS_PENDING_PAYMENT) {
+            $latest = $order->payments()->latest('id')->first();
+
+            return $this->orderService->applyPaymentUpdate($order, [
+                'status' => Payment::STATUS_PAID,
+                'reference_number' => $latest?->reference_number,
+                'provider' => $latest?->provider ?? 'manual_admin',
+                'method' => $latest?->method ?? 'gcash',
+                'amount' => $latest?->amount ?? (float) $order->total,
+                'metadata' => ['source' => 'admin_next_step'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $next) {
+            $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->status !== $order->status) {
+                throw new OrderWorkflowException("{$order->order_number} was just updated by someone else. Refresh and try again.");
+            }
+
+            $shippingStatus = match ($next['status']) {
+                Order::STATUS_PACKED => Shipment::STATUS_PROCESSING,
+                Order::STATUS_SHIPPED => Shipment::STATUS_SHIPPED,
+                Order::STATUS_COMPLETED => Shipment::STATUS_DELIVERED,
+                default => $locked->shipping_status,
+            };
+
+            $locked->update(['status' => $next['status'], 'shipping_status' => $shippingStatus]);
+
+            if ($shipment = $locked->shipment) {
+                $shipment->update(array_filter([
+                    'status' => $shippingStatus,
+                    'shipped_at' => $next['status'] === Order::STATUS_SHIPPED ? ($shipment->shipped_at ?? now()) : null,
+                    'delivered_at' => $next['status'] === Order::STATUS_COMPLETED ? ($shipment->delivered_at ?? now()) : null,
+                ]));
+            }
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
+     * Cancel before the order leaves. Paid orders put their items back on the
+     * shelf; rewards points are handled by the order's status change.
+     *
+     * @throws OrderWorkflowException
+     */
+    public function cancel(Order $order): Order
+    {
+        if (! self::canCancel($order)) {
+            throw new OrderWorkflowException("{$order->order_number} can't be cancelled once it's ".strtolower(self::stageLabel($order)).'.');
+        }
+
+        if ($order->status === Order::STATUS_PENDING_PAYMENT) {
+            $this->inventoryService->releaseReservation($order, Order::STATUS_CANCELLED);
+
+            return $order->fresh();
+        }
+
+        return DB::transaction(function () use ($order) {
+            $locked = Order::query()->lockForUpdate()->with('items')->findOrFail($order->id);
+            if (! in_array($locked->status, self::STOCK_DEDUCTED, true)) {
+                throw new OrderWorkflowException("{$order->order_number} was just updated by someone else. Refresh and try again.");
+            }
+
+            foreach ($locked->items as $item) {
+                Product::query()->whereKey($item->product_id)->increment('stock_quantity', (int) $item->quantity);
+            }
+
+            $locked->update(['status' => Order::STATUS_CANCELLED, 'cancelled_at' => now()]);
+
+            return $locked->fresh();
+        });
+    }
+}

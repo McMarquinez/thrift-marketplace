@@ -7,6 +7,7 @@
 <x-backpack::menu-item title="Brands" icon="la la-certificate" :link="backpack_url('brand')" />
 
 <li class="nav-title">Sales</li>
+<x-backpack::menu-item title="Process orders" icon="la la-tasks" :link="backpack_url('process-orders')" />
 <x-backpack::menu-item title="Orders" icon="la la-shopping-cart" :link="backpack_url('order')" />
 <x-backpack::menu-item title="Payments" icon="la la-credit-card" :link="backpack_url('payment')" />
 <x-backpack::menu-item title="Customers" icon="la la-users" :link="backpack_url('customer')" />
