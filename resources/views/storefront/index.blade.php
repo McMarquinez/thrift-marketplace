@@ -17,20 +17,20 @@
         <section class="hero">
             <div class="container hero-grid">
                 <div class="hero-copy">
-                    <p class="eyebrow">Straight from the review table</p>
-                    <h1 class="hero-title">Brand-new products, <span class="text-accent">way below retail.</span></h1>
+                    <p class="eyebrow">This week's drop</p>
+                    <h1 class="hero-title">Real brands. <span class="text-accent">Unreal prices.</span></h1>
                     <p class="hero-lead">
-                        Brands send us products to feature in our videos. Once filming is done, they're ready for a new home —
-                        so we pass them on to our neighbors for a fraction of the store price.
+                        Authentic, brand-new finds at a fraction of retail. Most are one of one —
+                        so when they're gone, they're gone.
                     </p>
                     <div class="hero-actions">
-                        <a class="btn btn-primary btn-lg" href="#shop">Shop the deals</a>
+                        <a class="btn btn-primary btn-lg" href="#shop">Shop the drop</a>
                         <a class="btn btn-outline btn-lg" href="#how-it-works">How it works</a>
                     </div>
                     <ul class="hero-points">
                         <li>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            Authentic brand products
+                            Authentic, straight from the brand
                         </li>
                         <li>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg>
@@ -38,12 +38,12 @@
                         </li>
                         <li>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                            Honest condition notes
+                            Every flaw disclosed
                         </li>
                     </ul>
                 </div>
 
-                <aside class="spotlight" aria-label="Biggest saving right now">
+                <aside class="spotlight" aria-label="Biggest steal right now">
                     <div id="spotlightCard" class="spotlight-card">
                         <div class="spotlight-media skeleton-block"></div>
                         <div class="spotlight-body">
@@ -61,21 +61,21 @@
                 <div class="value-item">
                     <span class="value-icon" aria-hidden="true">₱</span>
                     <div>
-                        <p class="value-title">Below retail, always</p>
-                        <p class="value-text">Every listing shows the original store price next to ours.</p>
+                        <p class="value-title">Way under retail</p>
+                        <p class="value-text">The real store price sits right next to ours. Do the math.</p>
                     </div>
                 </div>
                 <div class="value-item">
                     <span class="value-icon" aria-hidden="true">✓</span>
                     <div>
-                        <p class="value-title">The real thing</p>
-                        <p class="value-text">Sent directly by the brands — no fakes, no repacks.</p>
+                        <p class="value-title">100% legit</p>
+                        <p class="value-text">Straight from the brands. No fakes, no repacks.</p>
                     </div>
                 </div>
                 <div class="value-item">
                     <span class="value-icon" aria-hidden="true">⌂</span>
                     <div>
-                        <p class="value-title">Neighbors deliver free</p>
+                        <p class="value-title">Free delivery nearby</p>
                         <p class="value-text">{{ $store['freeDeliveryAreas'] }}.</p>
                     </div>
                 </div>
@@ -86,7 +86,7 @@
             <div class="container">
                 <div class="section-head">
                     <div>
-                        <h2 id="shopTitle" class="section-title">Shop the deals</h2>
+                        <h2 id="shopTitle" class="section-title">Shop the drop</h2>
                         <p id="resultsMeta" class="section-sub" aria-live="polite">Loading products…</p>
                     </div>
                 </div>
@@ -124,7 +124,7 @@
                     <button id="retryLoadButton" type="button" class="btn btn-outline btn-sm">Try again</button>
                 </div>
                 <div id="emptyState" class="notice hidden">
-                    <span>Nothing matches those filters yet. New samples are added often.</span>
+                    <span>Nothing here yet. The next drop is coming.</span>
                     <button id="resetFiltersButton" type="button" class="btn btn-outline btn-sm">Clear filters</button>
                 </div>
 
@@ -140,23 +140,23 @@
             <div class="container">
                 <div class="section-head section-head-center">
                     <p class="eyebrow">How it works</p>
-                    <h2 id="howTitle" class="section-title">Order in three easy steps</h2>
+                    <h2 id="howTitle" class="section-title">Score it in three steps</h2>
                 </div>
                 <ol class="steps">
                     <li class="step">
                         <span class="step-num">1</span>
-                        <h3>Pick your finds</h3>
-                        <p>Browse what's in stock. Most items are one-of-a-kind, so add them to your cart before someone else does.</p>
+                        <h3>Spot your steal</h3>
+                        <p>Most items are one of one. If you like it, cart it before someone else does.</p>
                     </li>
                     <li class="step">
                         <span class="step-num">2</span>
                         <h3>Pay with GCash</h3>
-                        <p>Place your order and send payment to our GCash. We check every payment by hand and confirm your order.</p>
+                        <p>Place your order and send payment to our GCash. We confirm every payment personally.</p>
                     </li>
                     <li class="step">
                         <span class="step-num">3</span>
                         <h3>We bring it over</h3>
-                        <p>Free delivery for neighbors nearby, or pick it up yourself. Outside the area? We can ship it for a small fee.</p>
+                        <p>Free delivery nearby, or pick it up yourself. Outside the area? We ship.</p>
                     </li>
                 </ol>
             </div>
@@ -166,17 +166,17 @@
             <div class="container faq-wrap">
                 <div>
                     <p class="eyebrow">Good to know</p>
-                    <h2 id="faqTitle" class="section-title">Questions neighbors ask</h2>
-                    <p class="section-sub">Can't find your answer? Message us after ordering — we're just down the street.</p>
+                    <h2 id="faqTitle" class="section-title">Before you check out</h2>
+                    <p class="section-sub">Can't find your answer? Message us after ordering — we reply fast.</p>
                 </div>
                 <div class="faq-list">
                     <details class="faq-item" open>
-                        <summary>Why are the prices so low?</summary>
-                        <p>These products were sent to us free by brands for review content. We're not trying to profit from them — we'd rather they get used than sit in a storage box.</p>
+                        <summary>Why are the prices this low?</summary>
+                        <p>Our stock comes through brand and creator partnerships — single units that never hit a store shelf. No mall, no warehouse, no markup. So the price stays low, and the find is yours.</p>
                     </details>
                     <details class="faq-item">
-                        <summary>Are the products new?</summary>
-                        <p>Most are sealed or opened only to film. Every listing has an honest condition note, like "Sealed" or "Tried once for review", so you know exactly what you're getting.</p>
+                        <summary>Are they brand-new? Are they legit?</summary>
+                        <p>100% authentic, straight from the brands. Most are sealed; a few were opened once to check or film. Every listing has an honest condition note, like "Sealed" or "Tried once", so you know exactly what you're getting.</p>
                     </details>
                     <details class="faq-item">
                         <summary>Where do you deliver for free?</summary>
@@ -188,7 +188,7 @@
                     </details>
                     <details class="faq-item">
                         <summary>What does the "Retail" price mean?</summary>
-                        <p>It's what the product usually sells for in stores or online. Our price is what you pay — the difference is your savings.</p>
+                        <p>It's what the product usually sells for in stores or online. Our price is what you pay — the difference is your steal.</p>
                     </details>
                 </div>
             </div>

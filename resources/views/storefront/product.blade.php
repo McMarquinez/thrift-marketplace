@@ -22,7 +22,7 @@
     <main class="section-tight">
         <div class="container">
             <nav class="breadcrumbs" aria-label="Breadcrumb">
-                <a href="{{ route('storefront.home') }}#shop">All deals</a>
+                <a href="{{ route('storefront.home') }}#shop">All finds</a>
                 @if ($product->category)
                     <span aria-hidden="true">/</span>
                     <span>{{ $product->category->name }}</span>
@@ -80,7 +80,7 @@
                                 <span class="stock stock-ok">{{ $available }} in stock</span>
                             @endif
                         </dd></div>
-                        <div><dt>Delivery</dt><dd>Free for neighbors nearby</dd></div>
+                        <div><dt>Delivery</dt><dd>Free nearby</dd></div>
                     </dl>
 
                     @if ($product->description || $product->short_description)
@@ -96,7 +96,7 @@
             </article>
 
             <p class="product-detail-back">
-                <a class="btn btn-outline" href="{{ route('storefront.home') }}#shop">← See all deals</a>
+                <a class="btn btn-outline" href="{{ route('storefront.home') }}#shop">← See all finds</a>
             </p>
         </div>
     </main>

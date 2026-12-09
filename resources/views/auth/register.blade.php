@@ -10,7 +10,7 @@
             <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><span>{{ $store['name'] }}</span></a>
             <p class="auth-kicker">GET STARTED</p>
             <h2>Create your account in less than a minute.</h2>
-            <p>Join {{ $store['name'] }} to order brand-new samples at below-retail prices, delivered free nearby.</p>
+            <p>Join {{ $store['name'] }} to score authentic finds way under retail — and hear about every drop first.</p>
             <ul class="auth-benefits">
                 <li>Quick checkout with saved profile</li>
                 <li>Order tracking with your account email</li>

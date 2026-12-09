@@ -4,7 +4,7 @@
 @php
     // Link-preview tags (Messenger, Facebook, Viber, X…). Pages can override any of these.
     $metaTitle = $metaTitle ?? ($store['name'].' — '.$store['tagline']);
-    $metaDescription = $metaDescription ?? ($store['tagline'].' Brand-new products at a fraction of retail. Free delivery for nearby neighbors.');
+    $metaDescription = $metaDescription ?? ($store['tagline'].' Authentic, brand-new finds way under retail — one of one, gone fast. Free delivery nearby.');
     $metaUrl = $metaUrl ?? url()->current();
     $metaType = $metaType ?? 'website';
     $metaImage = $metaImage ?? url('brand/findora-avatar.png');

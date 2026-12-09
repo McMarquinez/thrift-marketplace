@@ -32,7 +32,7 @@
                     </li>
                     <li>
                         <strong>Delivery or pickup</strong>
-                        <span>We'll coordinate with you by phone or message. Free for neighbors nearby.</span>
+                        <span>We'll coordinate with you by phone or message. Free nearby.</span>
                     </li>
                 </ol>
 

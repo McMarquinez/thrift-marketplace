@@ -15,7 +15,7 @@
 return [
     'name' => env('STORE_NAME', 'Findora'),
 
-    'tagline' => env('STORE_TAGLINE', 'Brand-new creator samples, below retail.'),
+    'tagline' => env('STORE_TAGLINE', 'Steals worth keeping quiet about.'),
 
     'short_mark' => env('STORE_MARK', 'F'),
 

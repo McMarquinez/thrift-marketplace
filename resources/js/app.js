@@ -153,7 +153,7 @@ const shareRowMarkup = (product) => {
     const url = productUrl(product);
     return `
         <div class="share-row" data-share data-share-url="${escapeHtml(url)}" data-share-title="${escapeHtml(product.name)}" data-share-text="${escapeHtml(shareText(product))}">
-            <span class="share-label">Share with neighbors</span>
+            <span class="share-label">Gatekeep it — or put a friend on</span>
             <div class="share-buttons">
                 <button type="button" class="share-btn" data-share-native ${navigator.share ? '' : 'hidden'}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -340,8 +340,8 @@ if (storefrontApp) {
         if (!product) {
             refs.spotlight.innerHTML = `
                 <div class="spotlight-body spotlight-empty">
-                    <p class="eyebrow">Fresh samples coming soon</p>
-                    <p class="muted">Check back shortly — new products are added after every shoot.</p>
+                    <p class="eyebrow">Next drop loading</p>
+                    <p class="muted">Check back soon — new finds drop every week.</p>
                 </div>`;
             return;
         }
@@ -353,7 +353,7 @@ if (storefrontApp) {
                 ${percent > 0 ? `<span class="badge-save badge-lg">Save ${percent}%</span>` : ''}
             </button>
             <div class="spotlight-body">
-                <p class="eyebrow">Best deal right now</p>
+                <p class="eyebrow">Biggest steal right now</p>
                 <h2 class="spotlight-name">${escapeHtml(product.name)}</h2>
                 ${priceBlock(product, { size: 'price-lg' })}
                 <button type="button" class="btn btn-primary btn-block" data-add-to-cart="${product.id}" ${Number(product.available_quantity) > 0 ? '' : 'disabled'}>Add to cart</button>
@@ -477,7 +477,7 @@ if (storefrontApp) {
                     <dl class="spec-list">
                         <div><dt>Condition</dt><dd>${escapeHtml(product.condition_label || humanize(product.condition))}</dd></div>
                         <div><dt>Availability</dt><dd>${stockLabel(qty)}</dd></div>
-                        <div><dt>Delivery</dt><dd>Free for neighbors nearby</dd></div>
+                        <div><dt>Delivery</dt><dd>Free nearby</dd></div>
                     </dl>
                     ${product.description || product.short_description
                         ? `<div class="dialog-desc">${escapeHtml(product.description || product.short_description).replace(/\n/g, '<br>')}</div>`

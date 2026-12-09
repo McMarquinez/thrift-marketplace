@@ -5,7 +5,7 @@
                 <span class="brand-mark" aria-hidden="true"><x-brand-mark /></span>
                 <span class="brand-name">{{ $store['name'] }}</span>
             </a>
-            <p class="footer-text">Products sent to us for review videos, passed on to neighbors at a fraction of the store price instead of sitting in a storage box.</p>
+            <p class="footer-text">Authentic finds, way under retail. Small drops, no restocks, no regrets.</p>
         </div>
 
         <div class="footer-col">

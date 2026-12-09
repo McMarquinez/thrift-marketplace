@@ -1,6 +1,6 @@
 {{-- Share row. "Share" opens the phone's share sheet (Messenger, Viber, etc.); "Copy link" works everywhere. --}}
 <div class="share-row" data-share data-share-url="{{ $shareUrl }}" data-share-title="{{ $shareTitle }}" data-share-text="{{ $shareText }}">
-    <span class="share-label">Share with neighbors</span>
+    <span class="share-label">Gatekeep it — or put a friend on</span>
     <div class="share-buttons">
         <button type="button" class="share-btn" data-share-native hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
