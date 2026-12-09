@@ -20,6 +20,7 @@ Route::group([
     Route::crud('brand', 'BrandCrudController');
     Route::crud('product', 'ProductCrudController');
     Route::crud('customer', 'CustomerCrudController');
+    Route::crud('contact-message', 'ContactMessageCrudController');
     Route::crud('order', 'OrderCrudController');
     Route::post('order/{id}/mark-paid', 'OrderCrudController@markPaid')->name('admin.order.markPaid');
     Route::post('order/{id}/advance', 'OrderCrudController@advance')->name('admin.order.advance');

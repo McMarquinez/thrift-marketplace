@@ -2823,3 +2823,65 @@ textarea {
         display: none;
     }
 }
+
+/* ================================================================== *
+ * Contact us
+ * ================================================================== */
+
+.contact-layout {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.contact-form {
+    margin-top: 1rem;
+}
+
+.contact-aside p + p {
+    margin-top: 0.6rem;
+}
+
+.contact-aside a {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+/* Honeypot: off-screen for people, still in the form for bots. */
+.contact-hp {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.contact-sender {
+    margin-top: 0.5rem;
+}
+
+.contact-limit {
+    background: var(--surface-2);
+    color: var(--ink-2);
+    border: 1px solid var(--line);
+}
+
+/* The fieldset only exists to disable the whole form at the limit. */
+.contact-fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.contact-fieldset:disabled {
+    opacity: 0.55;
+}
+
+@media (max-width: 600px) {
+    .contact-fieldset {
+        grid-template-columns: 1fr;
+    }
+}

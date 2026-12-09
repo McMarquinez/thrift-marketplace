@@ -13,7 +13,7 @@ use Throwable;
  *   store_name, store_tagline, free_delivery_areas, pickup_location,
  *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_url,
  *   addon_max_price, loyalty_enabled, loyalty_points_per_100,
- *   loyalty_point_value, loyalty_max_redeem_percent
+ *   loyalty_point_value, loyalty_max_redeem_percent, contact_daily_limit
  */
 class Store
 {
@@ -95,6 +95,16 @@ class Store
     private static function nonNegative(mixed $raw): float
     {
         return is_numeric($raw) ? max(0, (float) $raw) : 0.0;
+    }
+
+    /**
+     * Contact Us messages one customer may send in 24 hours. 0 means no limit.
+     */
+    public static function contactDailyLimit(): int
+    {
+        $raw = self::setting('contact_daily_limit', config('store.contact_daily_limit'));
+
+        return is_numeric($raw) ? max(0, (int) $raw) : 0;
     }
 
     /**

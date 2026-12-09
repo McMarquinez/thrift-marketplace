@@ -48,4 +48,8 @@ return [
     ],
 
     'contact' => env('STORE_CONTACT', ''),
+
+    // Contact Us messages one customer can send in 24 hours. 0 = no limit.
+    // Admin → Settings key contact_daily_limit overrides it.
+    'contact_daily_limit' => env('STORE_CONTACT_DAILY_LIMIT', 3),
 ];

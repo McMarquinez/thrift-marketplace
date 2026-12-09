@@ -11,6 +11,16 @@
 <x-backpack::menu-item title="Orders" icon="la la-shopping-cart" :link="backpack_url('order')" />
 <x-backpack::menu-item title="Payments" icon="la la-credit-card" :link="backpack_url('payment')" />
 <x-backpack::menu-item title="Customers" icon="la la-users" :link="backpack_url('customer')" />
+@php($unreadMessages = \App\Models\ContactMessage::query()->unread()->count())
+<li class="nav-item">
+    <a class="nav-link" href="{{ backpack_url('contact-message') }}">
+        <i class="nav-icon la la-envelope d-block d-lg-none d-xl-block"></i>
+        <span>Messages</span>
+        @if ($unreadMessages > 0)
+            <span class="badge bg-primary text-white ms-auto" title="{{ $unreadMessages }} new">{{ $unreadMessages }}</span>
+        @endif
+    </a>
+</li>
 <x-backpack::menu-item title="Promotions" icon="la la-percent" :link="backpack_url('promotion')" />
 <x-backpack::menu-item title="Rewards points" icon="la la-coins" :link="backpack_url('loyalty-transaction')" />
 

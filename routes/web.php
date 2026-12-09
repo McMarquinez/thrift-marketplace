@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\StorefrontPasswordResetController;
 use App\Http\Controllers\Auth\StorefrontSessionController;
 use App\Http\Controllers\Auth\StorefrontUserRegistrationController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ProductPageController;
 use App\Http\Controllers\StorefrontCheckoutController;
 use Illuminate\Support\Facades\Route;
@@ -60,3 +61,11 @@ Route::middleware('auth')->group(function (): void {
 Route::get('/track-order', function () {
     return view('storefront.track-order');
 })->name('storefront.track');
+
+// Contact Us is for logged-in customers only; guests are sent to log in first.
+Route::middleware('auth')->group(function (): void {
+    Route::get('/contact', [ContactController::class, 'create'])->name('storefront.contact');
+    Route::post('/contact', [ContactController::class, 'store'])
+        ->middleware('throttle:5,10')
+        ->name('storefront.contact.store');
+});

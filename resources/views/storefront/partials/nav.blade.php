@@ -23,6 +23,7 @@
             <a href="{{ route('storefront.home') }}#how-it-works">How it works</a>
             <a href="{{ route('storefront.home') }}#faq">FAQ</a>
             <a href="{{ route('storefront.track') }}">Track order</a>
+            <a href="{{ route('storefront.contact') }}">Contact</a>
         </nav>
 
         <div class="header-actions">

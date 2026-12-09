@@ -19,6 +19,7 @@
             <p class="footer-heading">Your orders</p>
             <a href="{{ route('storefront.cart') }}">Cart &amp; checkout</a>
             <a href="{{ route('storefront.track') }}">Track an order</a>
+            <a href="{{ route('storefront.contact') }}">Contact us</a>
         </div>
 
         <div class="footer-col">
