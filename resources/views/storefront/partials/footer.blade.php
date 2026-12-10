@@ -18,6 +18,9 @@
         <div class="footer-col">
             <p class="footer-heading">Your orders</p>
             <a href="{{ route('storefront.cart') }}">Cart &amp; checkout</a>
+            @auth
+                <a href="{{ route('storefront.my-orders') }}">My orders</a>
+            @endauth
             <a href="{{ route('storefront.track') }}">Track an order</a>
             <a href="{{ route('storefront.contact') }}">Contact us</a>
         </div>

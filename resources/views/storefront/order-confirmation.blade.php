@@ -142,8 +142,7 @@
                 {{-- While the GCash proof form is open, "Submit payment proof" is the only action. --}}
                 <div id="confirmationActions" class="panel-actions {{ $showProofForm ? 'hidden' : '' }}">
                     <a id="trackOrderButton" href="{{ $trackUrl }}" class="btn btn-primary">Track this order</a>
-                    <a href="{{ route('storefront.home') }}#shop" class="btn btn-outline">Keep shopping</a>
-                </div>
+                    <a href="{{ route('storefront.my-orders') }}" class="btn btn-outline">My orders</a>                </div>
             </article>
         </div>
     </main>
