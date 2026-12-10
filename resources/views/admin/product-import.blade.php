@@ -130,7 +130,10 @@
                 </div>
                 <div class="card-footer d-flex flex-wrap align-items-center gap-2">
                     <form method="POST" action="{{ backpack_url('product/import/confirm') }}"
-                          onsubmit="return confirm('Import now? {{ $counts['create'] }} new and {{ $counts['update'] }} updated products.');">
+                          data-confirm-title="Import now?"
+                          data-confirm="{{ $counts['create'] }} new and {{ $counts['update'] }} updated {{ $counts['create'] + $counts['update'] === 1 ? 'product' : 'products' }}."
+                          data-confirm-ok="Import"
+                          data-confirm-tone="primary">
                         @csrf
                         <button type="submit" class="btn btn-primary" @disabled($blocked || $toChange === 0)>
                             <i class="la la-check me-1"></i> Import {{ $toChange }} {{ $toChange === 1 ? 'product' : 'products' }}

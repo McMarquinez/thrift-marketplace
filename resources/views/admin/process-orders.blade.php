@@ -62,7 +62,15 @@
             <div class="card-body dash-empty">Nothing here right now. 🎉</div>
         @else
             <form id="bulkForm" method="POST" action="{{ route('admin.process-orders.advance') }}"
-                  @if ($stage === OrderWorkflow::STAGE_PAYMENT) onsubmit="return confirm('Confirm you received GCash payment for every ticked order? This finalizes stock.');" @endif>
+                  @if ($stage === OrderWorkflow::STAGE_PAYMENT)
+                      data-confirm-title="Mark ticked orders as paid?"
+                      data-confirm="Only continue if you received the GCash payment for every ticked order. This finalizes stock."
+                      data-confirm-ok="Yes, mark paid"
+                  @elseif ($stage === OrderWorkflow::STAGE_OUT)
+                      data-confirm-title="Mark ticked orders completed?"
+                      data-confirm="The customers have their orders, and you collected the cash for any cash-on-delivery or pickup orders."
+                      data-confirm-ok="Yes, completed"
+                  @endif>
                 @csrf
                 <input type="hidden" name="stage" value="{{ $stage }}">
             </form>
@@ -144,7 +152,15 @@
                                     @if ($stage === OrderWorkflow::STAGE_PAYMENT)
                                         @if ($payment?->proof_path)
                                             <div class="small mt-1">
-                                                <a href="{{ route('admin.payment.proof', $payment->id) }}" target="_blank" rel="noopener"><i class="la la-image"></i> View proof</a>
+                                                <a href="{{ route('admin.payment.proof', $payment->id) }}" class="proof-link"
+                                                   data-bs-toggle="modal" data-bs-target="#proofModal"
+                                                   data-order="{{ $order->order_number }}"
+                                                   data-customer="{{ $order->customer_name }}"
+                                                   data-total="{{ $money($order->total) }}"
+                                                   data-sent="{{ $money($payment->proof_amount) }}"
+                                                   data-mismatch="{{ round((float) $payment->proof_amount, 2) !== round((float) $order->total, 2) ? '1' : '0' }}"
+                                                   data-date="{{ $payment->proof_paid_on?->format('M j, Y') }}"
+                                                   data-ref="{{ $payment->reference_number }}"><i class="la la-image"></i> View proof</a>
                                             </div>
                                             <div class="small {{ round((float) $payment->proof_amount, 2) !== round((float) $order->total, 2) ? 'text-danger fw-semibold' : 'text-muted' }}">
                                                 Sent {{ $money($payment->proof_amount) }} · {{ $payment->proof_paid_on?->format('M j') }}
@@ -170,14 +186,25 @@
             @foreach ($orders as $order)
                 @if (OrderWorkflow::nextStep($order))
                     <form id="next-{{ $order->id }}" method="POST" action="{{ route('admin.order.advance', ['id' => $order->id]) }}" class="d-none"
-                          @if ($stage === OrderWorkflow::STAGE_PAYMENT) onsubmit="return confirm(@js('Confirm you received the GCash payment for '.$order->order_number.'?'));" @endif>
+                          @if ($stage === OrderWorkflow::STAGE_PAYMENT)
+                              data-confirm-title="Mark {{ $order->order_number }} as paid?"
+                              data-confirm="Only continue if you received {{ $money($order->total) }} in GCash. This finalizes stock."
+                              data-confirm-ok="Yes, mark paid"
+                          @elseif (OrderWorkflow::cashDue($order) && OrderWorkflow::nextStep($order)['status'] === \App\Models\Order::STATUS_COMPLETED)
+                              data-confirm-title="Cash received?"
+                              data-confirm="Confirm you collected {{ $money($order->total) }} in cash for {{ $order->order_number }}."
+                              data-confirm-ok="Yes, cash received"
+                          @endif>
                         @csrf
                         <input type="hidden" name="from" value="{{ $order->status }}">
                     </form>
                 @endif
                 @if (OrderWorkflow::canCancel($order))
                     <form id="cancel-{{ $order->id }}" method="POST" action="{{ route('admin.order.cancel', ['id' => $order->id]) }}" class="d-none"
-                          onsubmit="return confirm(@js('Cancel '.$order->order_number.'? Items go back in stock and any points are returned.'));">
+                          data-confirm-title="Cancel {{ $order->order_number }}?"
+                          data-confirm="Items go back in stock and any points are returned. This can't be undone."
+                          data-confirm-ok="Cancel order"
+                          data-confirm-tone="danger">
                         @csrf
                     </form>
                 @endif
@@ -185,6 +212,81 @@
         @endif
     </div>
 @endsection
+
+@push('after_scripts')
+    {{-- GCash proof viewer: "View proof" opens the screenshot here instead of a new tab. --}}
+    <div class="modal fade" id="proofModal" tabindex="-1" aria-labelledby="proofModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="proofModalTitle">Payment proof</h5>
+                        <div class="small text-muted" id="proofModalCustomer"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <dl class="row small mb-3">
+                        <dt class="col-5 text-muted fw-normal">Order total</dt><dd class="col-7 fw-semibold mb-1" id="proofModalTotal"></dd>
+                        <dt class="col-5 text-muted fw-normal">Amount sent</dt><dd class="col-7 fw-semibold mb-1" id="proofModalSent"></dd>
+                        <dt class="col-5 text-muted fw-normal">Date paid</dt><dd class="col-7 mb-1" id="proofModalDate"></dd>
+                        <dt class="col-5 text-muted fw-normal">Reference no.</dt><dd class="col-7 mb-0" id="proofModalRef"></dd>
+                    </dl>
+                    <div class="proof-modal-img">
+                        <img id="proofModalImg" alt="GCash payment screenshot">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a id="proofModalOpen" href="#" target="_blank" rel="noopener" class="btn btn-link me-auto px-0"><i class="la la-external-link-alt"></i> Full size</a>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+@endpush
+
+@push('after_styles')
+    <style>
+        .proof-modal-img { background: var(--tblr-bg-surface-secondary, #f6f8fb); border-radius: 8px; text-align: center; }
+        .proof-modal-img img { max-width: 100%; max-height: 65vh; object-fit: contain; display: inline-block; }
+    </style>
+@endpush
+
+@push('after_scripts')
+    <script>
+        (() => {
+            const modal = document.getElementById('proofModal');
+            if (!modal) return;
+            const set = (id, text) => { document.getElementById(id).textContent = text || '—'; };
+
+            // Fill the modal from the link that opened it.
+            document.addEventListener('click', (event) => {
+                const link = event.target.closest('.proof-link');
+                if (!link) return;
+                event.preventDefault();
+                const d = link.dataset;
+                document.getElementById('proofModalTitle').textContent = `Payment proof · ${d.order}`;
+                set('proofModalCustomer', d.customer);
+                set('proofModalTotal', d.total);
+                set('proofModalSent', d.sent);
+                document.getElementById('proofModalSent').classList.toggle('text-danger', d.mismatch === '1');
+                set('proofModalDate', d.date);
+                set('proofModalRef', d.ref);
+                const img = document.getElementById('proofModalImg');
+                img.src = link.href;
+                document.getElementById('proofModalOpen').href = link.href;
+
+                // Bootstrap's data-bs-toggle normally opens it; open it ourselves if not.
+                if (!modal.classList.contains('show') && window.bootstrap?.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(modal).show();
+                }
+            });
+
+            // Don't keep the last screenshot around once closed.
+            modal.addEventListener('hidden.bs.modal', () => { document.getElementById('proofModalImg').removeAttribute('src'); });
+        })();
+    </script>
+@endpush
 
 @push('after_scripts')
     <script>

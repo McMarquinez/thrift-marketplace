@@ -115,6 +115,8 @@ return [
 
     // JS files that are loaded in all pages, using Laravel's asset() helper
     'scripts' => [
+        // Confirm dialogs (no browser confirm()) and button spinners on every admin page.
+        base_path('resources/js/admin-actions.js'),
         // 'js/example.js',
         // 'https://cdn.jsdelivr.net/npm/vue@2.4.4/dist/vue.min.js',
         // 'https://cdn.jsdelivr.net/npm/react@16/umd/react.production.min.js',

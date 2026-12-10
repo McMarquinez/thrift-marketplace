@@ -22,7 +22,10 @@
 <div class="row g-3 drop-alert-page">
     <div class="col-lg-8">
         <form method="POST" action="{{ backpack_url('drop-alert') }}" class="card" id="dropAlertForm"
-              onsubmit="return confirm('Email this drop alert to {{ $subscriberCount }} {{ $subscriberCount === 1 ? 'subscriber' : 'subscribers' }} now?');">
+              data-confirm-title="Send drop alert?"
+              data-confirm="This emails {{ $subscriberCount }} {{ $subscriberCount === 1 ? 'subscriber' : 'subscribers' }} now. It can't be unsent."
+              data-confirm-ok="Send now"
+              data-confirm-tone="primary">
             @csrf
             <div class="card-body">
                 @if ($errors->any())
