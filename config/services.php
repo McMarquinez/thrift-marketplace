@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    // Shared secret a payment provider must send (X-Payment-Secret header)
+    // to mark orders paid via /api/payments/webhook or /api/orders/{n}/payment.
+    'payments' => [
+        'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
+    ],
+
 ];
