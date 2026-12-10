@@ -22,32 +22,39 @@
             <a href="{{ route('storefront.home') }}#shop">Shop</a>
             <a href="{{ route('storefront.home') }}#how-it-works">How it works</a>
             <a href="{{ route('storefront.home') }}#faq">FAQ</a>
-            @auth
-                <a href="{{ route('storefront.my-orders') }}">My orders</a>
-            @else
+            @guest
                 <a href="{{ route('storefront.track') }}">Track order</a>
-            @endauth
+            @endguest
             <a href="{{ route('storefront.contact') }}">Contact</a>
         </nav>
 
         <div class="header-actions">
             @auth
-                <span class="header-greeting">Hi, {{ explode(' ', auth()->user()->name)[0] }}</span>
-                @if ($store['loyaltyEnabled'])
-                    <a class="points-chip" href="{{ route('storefront.rewards') }}" title="My rewards">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v9M9.5 9.5h3.75a1.75 1.75 0 0 1 0 3.5h-2.5a1.75 1.75 0 0 0 0 3.5H14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-                        {{ number_format(auth()->user()->loyaltyBalance()) }} pts
-                    </a>
-                @endif
-                {{-- The main nav is hidden on small screens, so My orders gets its own button there. --}}
-                <a class="btn btn-ghost btn-sm header-orders" href="{{ route('storefront.my-orders') }}" aria-label="My orders" title="My orders">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21V3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                    <span class="header-orders-label">My orders</span>
-                </a>
-                <form method="POST" action="{{ route('logout') }}" class="inline-form">
-                    @csrf
-                    <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
-                </form>
+                @php($user = auth()->user())
+                {{-- Everything about the customer's account sits behind one button, so the header stays short. --}}
+                <details class="account-menu" data-account-menu>
+                    <summary class="btn btn-ghost btn-sm account-menu-button" aria-label="Account menu for {{ $user->name }}">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c1.5-3.5 4.4-5 8-5s6.5 1.5 8 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        <span class="account-menu-name">{{ explode(' ', $user->name)[0] }}</span>
+                        <svg class="account-menu-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </summary>
+                    <div class="account-menu-panel">
+                        <div class="account-menu-who">
+                            <p class="account-menu-who-name">{{ $user->name }}</p>
+                            <p class="muted small">{{ $user->email }}</p>
+                        </div>
+                        <a href="{{ route('storefront.account') }}">My account</a>
+                        <a href="{{ route('storefront.my-orders') }}">My orders</a>
+                        @if ($store['loyaltyEnabled'])
+                            <a href="{{ route('storefront.rewards') }}">Rewards <span class="points-chip">{{ number_format($user->loyaltyBalance()) }} pts</span></a>
+                        @endif
+                        <a class="account-menu-mobile" href="{{ route('storefront.contact') }}">Contact</a>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit">Log out</button>
+                        </form>
+                    </div>
+                </details>
             @else
                 <a class="btn btn-ghost btn-sm" href="{{ route('login') }}">Log in</a>
             @endauth

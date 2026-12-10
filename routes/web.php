@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\StorefrontPasswordResetController;
 use App\Http\Controllers\Auth\StorefrontSessionController;
 use App\Http\Controllers\Auth\StorefrontUserRegistrationController;
@@ -56,8 +57,14 @@ Route::middleware('auth')->group(function (): void {
         ]);
     })->name('storefront.rewards');
 
-    Route::get('/my-orders', [MyOrdersController::class, 'index'])
+    Route::get('/account', [AccountController::class, 'show'])
+        ->name('storefront.account');
+
+    Route::get('/account/orders', [MyOrdersController::class, 'index'])
         ->name('storefront.my-orders');
+
+    // My orders used to live here; keep old links and bookmarks working.
+    Route::permanentRedirect('/my-orders', '/account/orders');
 
     Route::get('/order-confirmation', [OrderPaymentProofController::class, 'show'])
         ->name('storefront.confirmation');
