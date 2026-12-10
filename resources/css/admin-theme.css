@@ -777,6 +777,238 @@ section.header-operation h1,
     font-weight: 700;
 }
 
+.pp-item.is-new .pp-new-tag {
+    left: auto;
+    right: 6px;
+}
+
+.pp-crop {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--tblr-body-color);
+    font-size: 0.72rem;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    cursor: pointer;
+}
+
+.pp-crop:hover,
+.pp-crop:focus-visible {
+    background: var(--tblr-primary);
+    color: #fff;
+}
+
+.pp-item.is-new .pp-crop {
+    bottom: 6px;
+}
+
+.pp-item.is-removed .pp-crop {
+    display: none;
+}
+
+.pp-status {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    color: var(--tblr-muted);
+}
+
+body.pp-cropper-open {
+    overflow: hidden;
+}
+
+.pp-cropper {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(15, 23, 42, 0.6);
+}
+
+.pp-cropper[hidden] {
+    display: none;
+}
+
+.pp-cropper-box {
+    width: min(100%, 460px);
+    padding: 1rem;
+    border-radius: 14px;
+    background: var(--tblr-bg-surface, #fff);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+
+.pp-cropper-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-bottom: 0.75rem;
+}
+
+.pp-cropper-head span {
+    font-size: 0.8rem;
+    color: var(--tblr-muted);
+}
+
+.pp-cropper-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #111;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.pp-cropper-stage:active {
+    cursor: grabbing;
+}
+
+.pp-cropper-stage img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+
+/* Rule-of-thirds guide */
+.pp-cropper-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(to right, transparent calc(33.333% - 0.5px), rgba(255, 255, 255, 0.35) calc(33.333% - 0.5px), rgba(255, 255, 255, 0.35) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), rgba(255, 255, 255, 0.35) calc(66.666% - 0.5px), rgba(255, 255, 255, 0.35) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)),
+        linear-gradient(to bottom, transparent calc(33.333% - 0.5px), rgba(255, 255, 255, 0.35) calc(33.333% - 0.5px), rgba(255, 255, 255, 0.35) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px), transparent calc(66.666% - 0.5px), rgba(255, 255, 255, 0.35) calc(66.666% - 0.5px), rgba(255, 255, 255, 0.35) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px));
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.8);
+    border-radius: 10px;
+}
+
+.pp-cropper-zoom {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.85rem 0 0.25rem;
+    color: var(--tblr-muted);
+}
+
+.pp-cropper-zoom input {
+    flex: 1;
+    accent-color: var(--tblr-primary);
+}
+
+.pp-cropper-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Send drop alert
+ * ------------------------------------------------------------------ */
+
+.da-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 0.6rem;
+}
+
+.da-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.4rem;
+    border: 2px solid var(--tblr-border-color);
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.78rem;
+}
+
+.da-item:has(input:checked) {
+    border-color: var(--tblr-primary);
+    background: var(--tblr-primary-bg-subtle);
+}
+
+.da-item input {
+    position: absolute;
+    top: 0.6rem;
+    left: 0.6rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--tblr-primary);
+}
+
+.da-item img,
+.da-noimg {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 7px;
+    background: var(--tblr-gray-100);
+}
+
+.da-noimg {
+    display: grid;
+    place-items: center;
+    color: var(--tblr-muted);
+    font-size: 1.4rem;
+}
+
+.da-name {
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.da-price {
+    color: var(--tblr-muted);
+}
+
+.da-stat {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.da-stat-num {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--tblr-primary);
+}
+
+.da-history {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--tblr-border-color);
+}
+
+.da-history:first-of-type {
+    border-top: 0;
+}
+
+.da-history.is-new strong::after {
+    content: " · queued";
+    color: var(--tblr-success);
+    font-weight: 600;
+}
+
 /* ------------------------------------------------------------------ *
  * Process orders
  * ------------------------------------------------------------------ */
@@ -807,4 +1039,67 @@ section.header-operation h1,
 .process-address {
     max-width: 260px;
     white-space: normal;
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Import products
+ * ------------------------------------------------------------------ */
+
+.pi-steps {
+    padding-left: 1.2rem;
+    margin-bottom: 1.25rem;
+}
+
+.pi-steps li + li {
+    margin-top: 0.35rem;
+}
+
+.pi-rules {
+    padding-left: 1.1rem;
+    margin-bottom: 0;
+}
+
+.pi-rules li + li {
+    margin-top: 0.3rem;
+}
+
+.pi-columns {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+}
+
+.pi-columns dd {
+    margin: 0;
+}
+
+.pi-count {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+}
+
+.pi-count-num {
+    font-size: 1.6rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.pi-table td {
+    vertical-align: top;
+}
+
+.pi-errors {
+    margin: 0;
+    padding-left: 1rem;
+    color: var(--tblr-red);
+}
+
+.pi-changes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1rem;
+    font-size: 0.85rem;
 }

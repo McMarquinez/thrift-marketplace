@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\StorefrontPasswordResetController;
 use App\Http\Controllers\Auth\StorefrontSessionController;
 use App\Http\Controllers\Auth\StorefrontUserRegistrationController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\DropAlertController;
 use App\Http\Controllers\ProductPageController;
 use App\Http\Controllers\StorefrontCheckoutController;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,18 @@ Route::middleware('auth')->group(function (): void {
         return view('storefront.order-confirmation');
     })->name('storefront.confirmation');
 });
+
+Route::view('/privacy', 'storefront.privacy')->name('storefront.privacy');
+
+// "Notify me for the next drop"
+Route::post('/drop-alerts', [DropAlertController::class, 'store'])
+    ->middleware('throttle:6,1')
+    ->name('drop-alerts.store');
+Route::get('/drop-alerts/unsubscribe/{token}', [DropAlertController::class, 'unsubscribeForm'])->name('drop-alerts.unsubscribe');
+// No CSRF check here (see bootstrap/app.php): mail apps send one-click unsubscribes as a plain POST.
+Route::post('/drop-alerts/unsubscribe/{token}', [DropAlertController::class, 'unsubscribe'])->name('drop-alerts.unsubscribe.confirm');
+Route::post('/drop-alerts/resubscribe/{token}', [DropAlertController::class, 'resubscribe'])->name('drop-alerts.resubscribe');
+Route::view('/terms', 'storefront.terms')->name('storefront.terms');
 
 Route::get('/track-order', function () {
     return view('storefront.track-order');

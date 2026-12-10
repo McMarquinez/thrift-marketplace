@@ -31,6 +31,8 @@ class ProductResource extends JsonResource
             'stock_quantity' => (int) $this->stock_quantity,
             'reserved_quantity' => (int) ($this->reserved_quantity ?? 0),
             'available_quantity' => max(0, (int) $this->stock_quantity - (int) ($this->reserved_quantity ?? 0)),
+            // available | reserved (held by an unpaid order, may come back) | sold
+            'availability' => $this->resource->availabilityState(),
             'condition' => $this->condition,
             'condition_label' => $this->conditionLabel(),
             'status' => $this->status,
@@ -47,11 +49,15 @@ class ProductResource extends JsonResource
             'primary_image' => $primaryImage ? [
                 'id' => $primaryImage->id,
                 'path' => $primaryImage->path,
+                'card_path' => $primaryImage->sizePath('card'),
+                'medium_path' => $primaryImage->sizePath('medium'),
                 'alt_text' => $primaryImage->alt_text,
             ] : null,
             'images' => $this->whenLoaded('images', fn () => $this->images->map(fn ($image) => [
                 'id' => $image->id,
                 'path' => $image->path,
+                'card_path' => $image->sizePath('card'),
+                'medium_path' => $image->sizePath('medium'),
                 'alt_text' => $image->alt_text,
                 'sort_order' => (int) $image->sort_order,
                 'is_primary' => (bool) $image->is_primary,

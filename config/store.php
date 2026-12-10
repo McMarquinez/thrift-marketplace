@@ -49,7 +49,24 @@ return [
 
     'contact' => env('STORE_CONTACT', ''),
 
+    // Business details shown in the footer and in the Privacy Policy and
+    // Terms (the Internet Transactions Act asks online sellers to show them).
+    // Override from Admin -> Settings: business_name, business_address,
+    // store_email, return_window_days.
+    'business_name' => env('STORE_BUSINESS_NAME', ''),
+    'business_address' => env('STORE_BUSINESS_ADDRESS', ''),
+    'email' => env('STORE_EMAIL', ''),
+    // Days after delivery a buyer has to report a wrong, damaged or
+    // not-as-described item.
+    'return_window_days' => env('STORE_RETURN_WINDOW_DAYS', 3),
+    // Date shown as "Last updated" on the Privacy Policy and Terms.
+    'policies_updated' => '2026-12-10',
+
     // Contact Us messages one customer can send in 24 hours. 0 = no limit.
     // Admin → Settings key contact_daily_limit overrides it.
+    // Sold-out items stay in the shop (marked "Sold") for this many days after
+    // their last sale. 0 = keep them forever. Admin setting: sold_visible_days.
+    'sold_visible_days' => env('STORE_SOLD_VISIBLE_DAYS', 14),
+
     'contact_daily_limit' => env('STORE_CONTACT_DAILY_LIMIT', 3),
 ];

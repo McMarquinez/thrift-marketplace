@@ -15,6 +15,8 @@ class ProductImage extends Model
     protected $fillable = [
         'product_id',
         'path',
+        'sizes',
+        'crop',
         'alt_text',
         'sort_order',
         'is_primary',
@@ -25,6 +27,8 @@ class ProductImage extends Model
         return [
             'sort_order' => 'integer',
             'is_primary' => 'boolean',
+            'sizes' => 'array',
+            'crop' => 'array',
         ];
     }
 
@@ -41,6 +45,22 @@ class ProductImage extends Model
     public function url(): string
     {
         return self::urlFor($this->path);
+    }
+
+    /**
+     * Path of a smaller copy ("card": 600px square, "medium": 1000px), or the
+     * full photo when that copy hasn't been made (e.g. photos linked by URL).
+     */
+    public function sizePath(string $size): string
+    {
+        $path = $this->sizes[$size] ?? null;
+
+        return is_string($path) && $path !== '' ? $path : $this->path;
+    }
+
+    public function sizeUrl(string $size): string
+    {
+        return self::urlFor($this->sizePath($size));
     }
 
     public function product(): BelongsTo

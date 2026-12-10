@@ -10,6 +10,7 @@
     data-authenticated="{{ auth()->check() ? '1' : '0' }}"
     data-login-url="{{ route('login') }}"
     data-cart-url="{{ route('storefront.cart') }}"
+    data-user-email="{{ auth()->user()?->email }}"
 >
     @include('storefront.partials.nav')
 
@@ -133,6 +134,17 @@
                 <div class="grid-footer">
                     <button id="loadMoreButton" type="button" class="btn btn-outline hidden">Show more products</button>
                 </div>
+            </div>
+        </section>
+
+        <section id="drop-alerts" class="section drop-band" aria-labelledby="dropTitle">
+            <div class="container drop-band-inner">
+                <div class="drop-band-copy">
+                    <p class="eyebrow">Never miss a drop</p>
+                    <h2 id="dropTitle" class="section-title">Get first dibs on the next drop.</h2>
+                    <p class="section-sub">The best finds go in minutes. We'll tell you the moment new ones are live, before we post them anywhere else.</p>
+                </div>
+                @include('storefront.partials.drop-alert-form', ['source' => 'home'])
             </div>
         </section>
 

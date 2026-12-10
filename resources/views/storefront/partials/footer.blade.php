@@ -32,7 +32,17 @@
     </div>
 
     <div class="container footer-bottom">
-        <p>&copy; {{ date('Y') }} {{ $store['name'] }}. Payments are checked by hand before anything ships.</p>
+        <p>
+            &copy; {{ date('Y') }} {{ $store['businessName'] !== '' ? $store['businessName'] : $store['name'] }}.
+            @if ($store['businessAddress'] !== '') {{ $store['businessAddress'] }}. @endif
+            @if ($store['email'] !== '') <a href="mailto:{{ $store['email'] }}">{{ $store['email'] }}</a>. @endif
+            Payments are checked by hand before anything ships.
+        </p>
+        <nav class="footer-legal" aria-label="Policies">
+            <a href="{{ route('storefront.terms') }}">Terms &amp; Conditions</a>
+            <a href="{{ route('storefront.terms') }}#returns">Returns &amp; refunds</a>
+            <a href="{{ route('storefront.privacy') }}">Privacy Policy</a>
+        </nav>
         <p class="footer-note">Retail prices are the brand's typical store or online price at time of listing.</p>
     </div>
 </footer>

@@ -27,6 +27,7 @@ class StorefrontUserRegistrationController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
             'redirect' => ['nullable', 'string'],
+            'drop_alerts' => ['nullable', 'boolean'],
         ]);
 
         $user = User::query()->create([
@@ -34,6 +35,14 @@ class StorefrontUserRegistrationController extends Controller
             'email' => $validated['email'],
             'password' => $validated['password'],
         ]);
+
+        if ($request->boolean('drop_alerts')) {
+            \App\Models\DropSubscriber::subscribe($user->email, [
+                'source' => 'account',
+                'user_id' => $user->id,
+                'ip_address' => $request->ip(),
+            ]);
+        }
 
         event(new Registered($user));
         Auth::login($user);

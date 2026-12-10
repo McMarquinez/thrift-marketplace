@@ -16,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Exempting only these routes prevents 419 errors while preserving CSRF checks elsewhere.
         $middleware->validateCsrfTokens(except: [
             'admin/*/search',
+            // One-click unsubscribe from mail apps (RFC 8058) posts without a token;
+            // the secret in the URL is what proves the request is genuine.
+            'drop-alerts/unsubscribe/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -24,17 +24,20 @@ class ProductPageController extends Controller
         $product->load([
             'category:id,name,slug',
             'brand:id,name,slug',
-            'images:id,product_id,path,alt_text,sort_order,is_primary',
+            'images:id,product_id,path,sizes,alt_text,sort_order,is_primary',
         ]);
         $product->loadReservedQuantity();
 
         $data = (new ProductResource($product))->resolve();
         $available = (int) $data['available_quantity'];
 
-        $images = $product->images
-            ->sortByDesc('is_primary')
-            ->values()
-            ->map(fn (ProductImage $image) => $image->url());
+        $sorted = $product->images->sortByDesc('is_primary')->values();
+        // Full-size URLs for search engines; the page itself shows the smaller copies.
+        $images = $sorted->map(fn (ProductImage $image) => $image->url());
+        $gallery = $sorted->map(fn (ProductImage $image) => [
+            'medium' => $image->sizeUrl('medium'),
+            'card' => $image->sizeUrl('card'),
+        ]);
 
         $price = Store::money((float) $product->price);
         $retail = $product->retailPrice();
@@ -44,8 +47,12 @@ class ProductPageController extends Controller
 
         $descriptionParts = array_filter([
             $retail !== null ? 'Retail '.Store::money($retail).' → ours '.$price.'.' : 'Only '.$price.'.',
-            $available > 0 ? $product->conditionLabel().'.' : 'Sold out.',
-            'Free delivery for neighbors nearby.',
+            match ($product->availabilityState()) {
+                'sold' => 'Sold. New finds drop every week.',
+                'reserved' => 'Reserved. It may come back.',
+                default => $product->conditionLabel().'.',
+            },
+            'Free delivery nearby.',
             Str::limit(trim(strip_tags((string) ($product->short_description ?: $product->description))), 140),
         ]);
 
@@ -56,6 +63,7 @@ class ProductPageController extends Controller
             'product' => $product,
             'productData' => $data,
             'images' => $images,
+            'gallery' => $gallery,
             'available' => $available,
             'pageTitle' => $product->name,
             'metaTitle' => $metaTitle,

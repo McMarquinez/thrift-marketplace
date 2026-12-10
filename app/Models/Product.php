@@ -58,6 +58,44 @@ class Product extends Model
         ];
     }
 
+    /**
+     * Next free SKU in the house format (TS-100013, ...): one past the highest
+     * numbered "TS-" SKU, deleted products included so codes are never reused.
+     */
+    public static function nextSku(): string
+    {
+        $prefix = 'TS-';
+        $highest = static::withTrashed()
+            ->where('sku', 'like', $prefix.'%')
+            ->pluck('sku')
+            ->map(fn (string $sku) => substr($sku, strlen($prefix)))
+            ->filter(fn (string $n) => ctype_digit($n))
+            ->map(fn (string $n) => (int) $n)
+            ->max();
+
+        $next = max((int) $highest + 1, 100001);
+        while (static::withTrashed()->where('sku', $prefix.$next)->exists()) {
+            $next++;
+        }
+
+        return $prefix.$next;
+    }
+
+    /**
+     * URL slug made from the name, with -2, -3 ... added until it is free.
+     */
+    public static function uniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = \Illuminate\Support\Str::slug($name) ?: 'product';
+        $slug = $base;
+        $n = 2;
+        while (static::withTrashed()->where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists()) {
+            $slug = $base.'-'.$n++;
+        }
+
+        return $slug;
+    }
+
     public function conditionLabel(): string
     {
         return self::CONDITIONS[$this->condition] ?? ucfirst(str_replace('_', ' ', (string) $this->condition));
@@ -109,7 +147,8 @@ class Product extends Model
     {
         $cover = $this->coverImage();
 
-        return $cover ? ProductImage::urlFor($cover->path) : null;
+        // The small square copy: this is a thumbnail everywhere it's used.
+        return $cover?->sizeUrl('card');
     }
 
     /**
@@ -186,6 +225,75 @@ class Product extends Model
         $reserved = self::reservedQuantitySubquery();
 
         return $query->whereRaw('products.stock_quantity > ('.$reserved->toSql().')', $reserved->getBindings());
+    }
+
+    /**
+     * Shop order: available first, then reserved (someone is paying), then sold.
+     */
+    public function scopeAvailableFirst(Builder $query): Builder
+    {
+        $reserved = self::reservedQuantitySubquery();
+
+        return $query->orderByRaw(
+            'CASE WHEN products.stock_quantity > ('.$reserved->toSql().') THEN 0 WHEN products.stock_quantity > 0 THEN 1 ELSE 2 END',
+            $reserved->getBindings()
+        );
+    }
+
+    /**
+     * Hide sold-out items a while after their last sale, so the shop shows
+     * recent "you missed it" steals without filling up with old ones.
+     * 0 days keeps sold items visible forever.
+     */
+    public function scopeVisibleInShop(Builder $query, int $soldVisibleDays): Builder
+    {
+        if ($soldVisibleDays <= 0) {
+            return $query;
+        }
+
+        $since = now()->subDays($soldVisibleDays);
+        $lastSale = self::lastSaleSubquery();
+
+        return $query->where(function (Builder $q) use ($since, $lastSale): void {
+            $q->where('products.stock_quantity', '>', 0)
+                // Never sold through the shop (stock set to 0 by hand): go by the last edit.
+                ->orWhereRaw('COALESCE(('.$lastSale->toSql().'), products.updated_at) >= ?', [...$lastSale->getBindings(), $since]);
+        });
+    }
+
+    /**
+     * When the product last sold: its latest paid order, correlated to products.id.
+     */
+    private static function lastSaleSubquery(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('order_items')
+            ->selectRaw('MAX(COALESCE(orders.paid_at, orders.created_at))')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereColumn('order_items.product_id', 'products.id')
+            ->whereIn('orders.status', [
+                Order::STATUS_PAID,
+                Order::STATUS_PROCESSING,
+                Order::STATUS_PACKED,
+                Order::STATUS_SHIPPED,
+                Order::STATUS_COMPLETED,
+            ]);
+    }
+
+    /**
+     * "available", "reserved" (all units held by orders still waiting for
+     * payment, so it may come back) or "sold" (none left).
+     * Needs reserved_quantity loaded (withReservedQuantity / loadReservedQuantity).
+     */
+    public function availabilityState(): string
+    {
+        $stock = (int) $this->stock_quantity;
+        $reserved = (int) ($this->attributes['reserved_quantity'] ?? 0);
+
+        return match (true) {
+            $stock <= 0 => 'sold',
+            $stock - $reserved <= 0 => 'reserved',
+            default => 'available',
+        };
     }
 
     public function loadReservedQuantity(): self

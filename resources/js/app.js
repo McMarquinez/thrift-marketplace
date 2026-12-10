@@ -58,7 +58,11 @@ const resolveImage = (path) => {
     return `/storage/${path}`;
 };
 
-const productImage = (product) => resolveImage(product?.primary_image?.path || product?.images?.[0]?.path || '');
+// Square 600px copy of the cover (framed by its crop): for cards, cart and add-ons.
+const productImage = (product) => {
+    const image = product?.primary_image || product?.images?.[0];
+    return resolveImage(image?.card_path || image?.path || '');
+};
 
 // The open modal <dialog>, if any. Modal dialogs sit in the browser's top layer
 // (no z-index can beat them) and make everything outside them inert.
@@ -106,6 +110,17 @@ const placeholderMarkup = (name) => `
 const priceBlock = (product, { size = '' } = {}) => {
     const retail = Number(product.retail_price || 0);
     const savings = Number(product.savings_amount || 0);
+    if (availabilityOf(product) === 'sold') {
+        // Bragging rights: what someone else paid.
+        return `
+            <div class="price price-sold ${size}">
+                <span class="price-label">Scored for</span>
+                <span class="price-now">${formatMoney(product.price)}</span>
+                ${retail > 0 ? `<span class="price-was"><span class="sr-only">Retail price </span>${formatMoney(retail)}</span>` : ''}
+            </div>
+            ${savings > 0 ? `<p class="price-save">Someone saved ${formatMoney(savings)}</p>` : ''}
+        `;
+    }
     return `
         <div class="price ${size}">
             <span class="price-now">${formatMoney(product.price)}</span>
@@ -115,12 +130,32 @@ const priceBlock = (product, { size = '' } = {}) => {
     `;
 };
 
-const stockLabel = (qty) => {
+// "available", "reserved" (held by someone paying now; may come back) or "sold".
+const availabilityOf = (product) => product?.availability
+    || (Number(product?.available_quantity || 0) > 0 ? 'available' : 'sold');
+
+const stockLabel = (qty, state = qty > 0 ? 'available' : 'sold') => {
+    if (state === 'sold') return '<span class="stock stock-out">Sold</span>';
+    if (state === 'reserved') return '<span class="stock stock-reserved">Reserved</span>';
     if (qty <= 0) return '<span class="stock stock-out">Sold out</span>';
     if (qty === 1) return '<span class="stock stock-low">Only 1 left</span>';
     if (qty <= 3) return `<span class="stock stock-low">Only ${qty} left</span>`;
     return `<span class="stock stock-ok">${qty} in stock</span>`;
 };
+
+const statusBadge = (status) => {
+    if (status === 'sold') return '<span class="badge-sold" aria-hidden="true">Sold</span>';
+    if (status === 'reserved') return '<span class="badge-reserved" aria-hidden="true">Reserved</span>';
+    return '';
+};
+
+const statusNote = (status) => {
+    if (status === 'sold') return '<p class="status-note status-note-sold"><strong>You missed this one.</strong> Someone scored it. Get an alert when the next drop is live, so you\'re first next time.</p>';
+    if (status === 'reserved') return '<p class="status-note status-note-reserved"><strong>Someone is checking out with this.</strong> If they don\'t pay in time, it goes back on sale. Check back soon, or get an alert for the next drop.</p>';
+    return '';
+};
+
+const buttonLabel = (status) => ({ sold: 'Sold', reserved: 'Reserved' }[status] || 'Add to cart');
 
 const humanize = (value) => String(value || '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -218,6 +253,69 @@ const copyText = async (text, near = null) => {
         near?.focus?.();
         return ok;
     }
+};
+
+/* "Notify me for the next drop": send in the background, answer inline. */
+document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('[data-drop-alert-form]');
+    if (!form) return;
+    event.preventDefault();
+
+    const status = form.querySelector('.drop-form-status');
+    const error = form.querySelector('.drop-form-error');
+    const button = form.querySelector('button[type="submit"]');
+    const email = form.querySelector('input[name="email"]');
+    const say = (text, isError = false) => {
+        status.textContent = text;
+        status.classList.toggle('is-error', isError);
+    };
+    error?.remove();
+
+    if (!email.value.trim() || !email.checkValidity()) {
+        say('Enter a valid email so we can tell you about the next drop.', true);
+        email.focus();
+        return;
+    }
+
+    button.disabled = true;
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
+            body: new FormData(form),
+        });
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const first = json.errors ? Object.values(json.errors)[0]?.[0] : null;
+            say(response.status === 429 ? 'Too many tries. Please wait a minute.' : (first || json.message || 'Something went wrong. Please try again.'), true);
+            button.disabled = false;
+            return;
+        }
+        form.classList.add('is-done');
+        say(json.message || "You're on the list.");
+    } catch {
+        say('Network problem. Please try again.', true);
+        button.disabled = false;
+    }
+});
+
+// Sign-up form for the quick view (sold or reserved items).
+const dropAlertFormMarkup = (source, productId) => {
+    const email = escapeHtml(document.getElementById('storefrontApp')?.dataset.userEmail || '');
+    return `
+        <form method="POST" action="/drop-alerts" class="drop-form drop-form-compact" data-drop-alert-form novalidate>
+            <input type="hidden" name="source" value="${escapeHtml(source)}">
+            <input type="hidden" name="product_id" value="${Number(productId)}">
+            <label class="hp-field" aria-hidden="true">Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+            <div class="drop-form-fields">
+                <label class="drop-field"><span class="sr-only">Email</span>
+                    <input type="email" name="email" required maxlength="255" autocomplete="email" placeholder="Your email" value="${email}">
+                </label>
+                <button type="submit" class="btn btn-primary">Notify me</button>
+            </div>
+            <p class="drop-form-status" role="status" aria-live="polite"></p>
+            <p class="drop-form-fine">One message per drop. Unsubscribe anytime.</p>
+        </form>`;
 };
 
 if (navigator.share) {
@@ -323,13 +421,14 @@ if (storefrontApp) {
         const img = productImage(product);
         const percent = Number(product.savings_percent || 0);
         const name = escapeHtml(product.name);
+        const status = availabilityOf(product);
 
         return `
-            <article class="product-card ${qty <= 0 ? 'is-sold-out' : ''}">
-                <button type="button" class="product-media" data-view="${product.id}" aria-label="View details for ${name}">
+            <article class="product-card ${status === 'sold' ? 'is-sold-out is-sold' : ''} ${status === 'reserved' ? 'is-reserved' : ''}">
+                <button type="button" class="product-media" data-view="${product.id}" aria-label="View details for ${name}${status !== 'available' ? ` (${status})` : ''}">
                     ${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : placeholderMarkup(product.name)}
-                    ${percent > 0 ? `<span class="badge-save">−${percent}%</span>` : ''}
-                    ${qty <= 0 ? '<span class="badge-soldout">Sold out</span>' : ''}
+                    ${percent > 0 && status !== 'sold' ? `<span class="badge-save">−${percent}%</span>` : ''}
+                    ${statusBadge(status)}
                 </button>
                 <div class="product-body">
                     <p class="product-brand">${escapeHtml(product.brand?.name || product.category?.name || '')}</p>
@@ -337,9 +436,9 @@ if (storefrontApp) {
                     <p class="product-condition">${escapeHtml(product.condition_label || humanize(product.condition))}</p>
                     ${priceBlock(product)}
                     <div class="product-foot">
-                        ${stockLabel(qty)}
-                        <button class="btn btn-primary btn-sm" type="button" data-add-to-cart="${product.id}" ${qty > 0 ? '' : 'disabled'}>
-                            ${qty > 0 ? 'Add to cart' : 'Sold out'}
+                        ${stockLabel(qty, status)}
+                        <button class="btn btn-primary btn-sm" type="button" data-add-to-cart="${product.id}" ${status === 'available' ? '' : 'disabled'}>
+                            ${buttonLabel(status)}
                         </button>
                     </div>
                 </div>
@@ -352,9 +451,11 @@ if (storefrontApp) {
         refs.grid.innerHTML = state.products.map(productCard).join('');
 
         const { total, currentPage, lastPage } = state.pagination;
+        const available = Math.min(total, state.pagination.availableTotal ?? total);
+        const gone = total - available;
         refs.meta.textContent = total === 0
             ? 'No products to show'
-            : `${total} product${total === 1 ? '' : 's'} available`;
+            : `${available} available` + (gone > 0 ? ` · ${gone} just sold or reserved` : '');
         refs.loadMore.classList.toggle('hidden', currentPage >= lastPage || total === 0);
     };
 
@@ -427,6 +528,7 @@ if (storefrontApp) {
                 currentPage: Number(json.meta?.current_page || 1),
                 lastPage: Number(json.meta?.last_page || 1),
                 total: Number(json.meta?.total || 0),
+                availableTotal: Number(json.meta?.available_total ?? json.meta?.total ?? 0),
             };
         } catch {
             if (current !== requestId) return;
@@ -481,10 +583,15 @@ if (storefrontApp) {
     /* Product quick view */
     const dialogMarkup = (product) => {
         const images = (product.images?.length ? product.images : (product.primary_image ? [product.primary_image] : []))
-            .map((image) => resolveImage(image.path));
+            .slice()
+            .sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)))
+            .map((image) => ({
+                medium: resolveImage(image.medium_path || image.path),
+                card: resolveImage(image.card_path || image.path),
+            }));
         const qty = Number(product.available_quantity || 0);
         const percent = Number(product.savings_percent || 0);
-        const main = images[0];
+        const main = images[0]?.medium;
 
         return `
             <button type="button" class="dialog-close" data-close aria-label="Close">
@@ -492,13 +599,14 @@ if (storefrontApp) {
             </button>
             <div class="dialog-grid">
                 <div class="dialog-gallery">
-                    <div class="dialog-main">
+                    <div class="dialog-main ${availabilityOf(product) === 'sold' ? 'is-sold' : ''}">
                         ${main ? `<img id="dialogMainImage" src="${escapeHtml(main)}" alt="${escapeHtml(product.name)}">` : placeholderMarkup(product.name)}
-                        ${percent > 0 ? `<span class="badge-save badge-lg">Save ${percent}%</span>` : ''}
+                        ${percent > 0 && availabilityOf(product) !== 'sold' ? `<span class="badge-save badge-lg">Save ${percent}%</span>` : ''}
+                        ${statusBadge(availabilityOf(product))}
                     </div>
-                    ${images.length > 1 ? `<div class="dialog-thumbs">${images.map((src, i) => `
-                        <button type="button" class="thumb ${i === 0 ? 'active' : ''}" data-thumb="${escapeHtml(src)}" aria-label="Show image ${i + 1}">
-                            <img src="${escapeHtml(src)}" alt="">
+                    ${images.length > 1 ? `<div class="dialog-thumbs">${images.map((photo, i) => `
+                        <button type="button" class="thumb ${i === 0 ? 'active' : ''}" data-thumb="${escapeHtml(photo.medium)}" aria-label="Show image ${i + 1}">
+                            <img src="${escapeHtml(photo.card)}" alt="" loading="lazy">
                         </button>`).join('')}</div>` : ''}
                 </div>
                 <div class="dialog-info">
@@ -507,15 +615,16 @@ if (storefrontApp) {
                     ${priceBlock(product, { size: 'price-lg' })}
                     <dl class="spec-list">
                         <div><dt>Condition</dt><dd>${escapeHtml(product.condition_label || humanize(product.condition))}</dd></div>
-                        <div><dt>Availability</dt><dd>${stockLabel(qty)}</dd></div>
+                        <div><dt>Availability</dt><dd>${stockLabel(qty, availabilityOf(product))}</dd></div>
                         <div><dt>Delivery</dt><dd>Free nearby</dd></div>
                     </dl>
                     ${product.description || product.short_description
                         ? `<div class="dialog-desc">${escapeHtml(product.description || product.short_description).replace(/\n/g, '<br>')}</div>`
                         : ''}
-                    <button type="button" class="btn btn-primary btn-lg btn-block" data-add-to-cart="${product.id}" ${qty > 0 ? '' : 'disabled'}>
-                        ${qty > 0 ? 'Add to cart' : 'Sold out'}
-                    </button>
+                    ${statusNote(availabilityOf(product))}
+                    ${availabilityOf(product) === 'available'
+                        ? `<button type="button" class="btn btn-primary btn-lg btn-block" data-add-to-cart="${product.id}">Add to cart</button>`
+                        : dropAlertFormMarkup(availabilityOf(product), product.id)}
                     ${shareRowMarkup(product)}
                     <a class="dialog-fullpage" href="${escapeHtml(productUrl(product))}">Open full product page →</a>
                 </div>

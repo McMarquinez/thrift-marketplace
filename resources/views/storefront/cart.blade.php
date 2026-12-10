@@ -156,6 +156,7 @@
 
                         <button id="checkoutButton" type="submit" form="checkoutForm" class="btn btn-primary btn-lg btn-block" disabled>Place order</button>
                         <p class="fine-print">Final prices and stock are confirmed when you place the order. You'll get an order number to track it.</p>
+                        <p class="fine-print">By placing your order, you agree to our <a href="{{ route('storefront.terms') }}" target="_blank">Terms</a> and <a href="{{ route('storefront.privacy') }}" target="_blank">Privacy Policy</a>.</p>
                     </div>
                 </aside>
             </div>

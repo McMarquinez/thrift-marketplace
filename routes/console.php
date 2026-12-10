@@ -18,6 +18,28 @@ Artisan::command('orders:expire-pending', function (InventoryService $inventoryS
 
 Schedule::command('orders:expire-pending')->everyMinute();
 
+// Sends queued emails (drop alerts) using the same every-minute cron, so no
+// separate always-on worker is needed on simple hosting.
+Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+Artisan::command('photos:sizes {--all : Remake the copies of every photo, not just the ones missing them}', function (\App\Services\ProductPhotoService $photos) {
+    $query = \App\Models\ProductImage::query();
+    if (! $this->option('all')) {
+        $query->whereNull('sizes');
+    }
+
+    $made = 0;
+    $skipped = 0;
+    // By id, so updating rows mid-loop never skips any.
+    $query->lazyById()->each(function (\App\Models\ProductImage $image) use ($photos, &$made, &$skipped): void {
+        $photos->makeSizes($image) ? $made++ : $skipped++;
+    });
+
+    $this->info("Made smaller copies for {$made} photo(s).".($skipped ? " Skipped {$skipped} (linked by URL or file missing)." : ''));
+})->purpose('Make the small card and medium copies of product photos (run once after deploying)');
+
 Artisan::command('admin:grant {email} {--revoke : Remove admin access instead}', function (string $email) {
     $user = User::query()->where('email', $email)->first();
 

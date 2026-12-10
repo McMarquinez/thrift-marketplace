@@ -78,6 +78,17 @@
                     @enderror
                 </label>
 
+                <label class="auth-check">
+                    <input type="checkbox" name="drop_alerts" value="1" @checked(old('drop_alerts'))>
+                    <span>Email me when new drops are live. Unsubscribe anytime.</span>
+                </label>
+
+                <p class="auth-legal">
+                    By creating an account, you agree to our
+                    <a href="{{ route('storefront.terms') }}" target="_blank">Terms &amp; Conditions</a> and
+                    <a href="{{ route('storefront.privacy') }}" target="_blank">Privacy Policy</a>.
+                </p>
+
                 <button type="submit" class="primary-btn wide">Create Account</button>
             </form>
 

@@ -22,6 +22,7 @@
     </a>
 </li>
 <x-backpack::menu-item title="Promotions" icon="la la-percent" :link="backpack_url('promotion')" />
+<x-backpack::menu-item title="Drop alerts" icon="la la-bullhorn" :link="backpack_url('drop-subscriber')" />
 <x-backpack::menu-item title="Rewards points" icon="la la-coins" :link="backpack_url('loyalty-transaction')" />
 
 <li class="nav-title">Fulfillment</li>

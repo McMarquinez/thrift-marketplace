@@ -13,7 +13,9 @@ use Throwable;
  *   store_name, store_tagline, free_delivery_areas, pickup_location,
  *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_url,
  *   addon_max_price, loyalty_enabled, loyalty_points_per_100,
- *   loyalty_point_value, loyalty_max_redeem_percent, contact_daily_limit
+ *   loyalty_point_value, loyalty_max_redeem_percent, contact_daily_limit,
+ *   business_name, business_address, store_email, return_window_days,
+ *   payment_window_minutes, sold_visible_days
  */
 class Store
 {
@@ -118,6 +120,36 @@ class Store
     }
 
     /**
+     * Days a sold-out item stays visible in the shop. 0 means always.
+     */
+    public static function soldVisibleDays(): int
+    {
+        $raw = self::setting('sold_visible_days', config('store.sold_visible_days'));
+
+        return is_numeric($raw) ? max(0, (int) $raw) : 14;
+    }
+
+    /**
+     * Minutes a buyer has to pay before an unpaid order is cancelled.
+     */
+    public static function paymentWindowMinutes(): int
+    {
+        $raw = self::setting('payment_window_minutes', 30);
+
+        return is_numeric($raw) ? max(1, (int) $raw) : 30;
+    }
+
+    /**
+     * Days after delivery to report a wrong, damaged or not-as-described item.
+     */
+    public static function returnWindowDays(): int
+    {
+        $raw = self::setting('return_window_days', config('store.return_window_days'));
+
+        return is_numeric($raw) ? max(1, (int) $raw) : 3;
+    }
+
+    /**
      * Delivery fee charged for a delivery method. Local delivery and pickup are free.
      */
     public static function deliveryFee(string $method): float
@@ -155,6 +187,13 @@ class Store
             'loyaltyPointsPer100' => self::loyaltyPointsPer100(),
             'loyaltyPointValue' => self::loyaltyPointValue(),
             'loyaltyMaxRedeemPercent' => self::loyaltyMaxRedeemPercent(),
+            'businessName' => (string) self::setting('business_name', config('store.business_name')),
+            'businessAddress' => (string) self::setting('business_address', config('store.business_address')),
+            'email' => (string) self::setting('store_email', config('store.email')),
+            'paymentWindowMinutes' => self::paymentWindowMinutes(),
+            'returnWindowDays' => self::returnWindowDays(),
+            'soldVisibleDays' => self::soldVisibleDays(),
+            'policiesUpdated' => \Illuminate\Support\Carbon::parse(config('store.policies_updated'))->format('F j, Y'),
         ];
     }
 }

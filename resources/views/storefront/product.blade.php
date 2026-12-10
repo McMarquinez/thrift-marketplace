@@ -31,24 +31,27 @@
 
             <article class="product-detail">
                 <div class="dialog-gallery product-detail-gallery">
-                    <div class="dialog-main">
-                        @if ($images->isNotEmpty())
-                            <img id="pdMainImage" src="{{ $images->first() }}" alt="{{ $product->name }}">
+                    @php($status = $product->availabilityState())
+                    <div class="dialog-main {{ $status === 'sold' ? 'is-sold' : '' }}">
+                        @if ($gallery->isNotEmpty())
+                            <img id="pdMainImage" src="{{ $gallery->first()['medium'] }}" alt="{{ $product->name }}">
                         @else
                             <div class="img-placeholder" aria-hidden="true"><span>{{ mb_strtoupper(mb_substr($product->name, 0, 1)) }}</span></div>
                         @endif
-                        @if ($percent > 0)
+                        @if ($percent > 0 && $status !== 'sold')
                             <span class="badge-save badge-lg">Save {{ $percent }}%</span>
                         @endif
-                        @if ($available <= 0)
-                            <span class="badge-soldout">Sold out</span>
+                        @if ($status === 'sold')
+                            <span class="badge-sold" aria-hidden="true">Sold</span>
+                        @elseif ($status === 'reserved')
+                            <span class="badge-reserved" aria-hidden="true">Reserved</span>
                         @endif
                     </div>
-                    @if ($images->count() > 1)
+                    @if ($gallery->count() > 1)
                         <div class="dialog-thumbs">
-                            @foreach ($images as $i => $src)
-                                <button type="button" class="thumb {{ $i === 0 ? 'active' : '' }}" data-thumb="{{ $src }}" aria-label="Show image {{ $i + 1 }}">
-                                    <img src="{{ $src }}" alt="">
+                            @foreach ($gallery as $i => $photo)
+                                <button type="button" class="thumb {{ $i === 0 ? 'active' : '' }}" data-thumb="{{ $photo['medium'] }}" aria-label="Show image {{ $i + 1 }}">
+                                    <img src="{{ $photo['card'] }}" alt="" loading="lazy">
                                 </button>
                             @endforeach
                         </div>
@@ -59,21 +62,26 @@
                     <p class="product-brand">{{ collect([$product->brand?->name, $product->category?->name])->filter()->implode(' · ') }}</p>
                     <h1 class="dialog-title">{{ $product->name }}</h1>
 
-                    <div class="price price-lg">
+                    <div class="price price-lg {{ $status === 'sold' ? 'price-sold' : '' }}">
+                        @if ($status === 'sold')
+                            <span class="price-label">Scored for</span>
+                        @endif
                         <span class="price-now">{{ \App\Support\Store::money((float) $product->price) }}</span>
                         @if ($retail !== null)
                             <span class="price-was"><span class="sr-only">Retail price </span>{{ \App\Support\Store::money($retail) }}</span>
                         @endif
                     </div>
                     @if ($savings > 0)
-                        <p class="price-save">You save {{ \App\Support\Store::money($savings) }}</p>
+                        <p class="price-save">{{ $status === 'sold' ? 'Someone saved' : 'You save' }} {{ \App\Support\Store::money($savings) }}</p>
                     @endif
 
                     <dl class="spec-list">
                         <div><dt>Condition</dt><dd>{{ $product->conditionLabel() }}</dd></div>
                         <div><dt>Availability</dt><dd>
-                            @if ($available <= 0)
-                                <span class="stock stock-out">Sold out</span>
+                            @if ($status === 'sold')
+                                <span class="stock stock-out">Sold</span>
+                            @elseif ($status === 'reserved')
+                                <span class="stock stock-reserved">Reserved</span>
                             @elseif ($available <= 3)
                                 <span class="stock stock-low">Only {{ $available }} left</span>
                             @else
@@ -87,9 +95,17 @@
                         <div class="dialog-desc product-detail-desc">{!! nl2br(e($product->description ?: $product->short_description)) !!}</div>
                     @endif
 
-                    <button type="button" class="btn btn-primary btn-lg btn-block" data-add-to-cart="{{ $product->id }}" @disabled($available <= 0)>
-                        {{ $available > 0 ? 'Add to cart' : 'Sold out' }}
-                    </button>
+                    @if ($status === 'sold')
+                        <p class="status-note status-note-sold"><strong>You missed this one.</strong> Someone scored it. Get an alert when the next drop is live, so you're first next time.</p>
+                    @elseif ($status === 'reserved')
+                        <p class="status-note status-note-reserved"><strong>Someone is checking out with this.</strong> If they don't pay in time, it goes back on sale. Check back soon, or get an alert for the next drop.</p>
+                    @endif
+
+                    @if ($status === 'available')
+                        <button type="button" class="btn btn-primary btn-lg btn-block" data-add-to-cart="{{ $product->id }}">Add to cart</button>
+                    @else
+                        @include('storefront.partials.drop-alert-form', ['source' => $status, 'productId' => $product->id, 'compact' => true])
+                    @endif
 
                     @include('storefront.partials.share', ['shareUrl' => $shareUrl, 'shareTitle' => $product->name, 'shareText' => $shareText])
                 </div>

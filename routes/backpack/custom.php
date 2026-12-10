@@ -18,6 +18,12 @@ Route::group([
 ], function () { // custom admin routes
     Route::crud('category', 'CategoryCrudController');
     Route::crud('brand', 'BrandCrudController');
+    Route::get('product/export', 'ProductImportController@export')->name('admin.product.export');
+    Route::get('product/import/template', 'ProductImportController@template')->name('admin.product.import.template');
+    Route::get('product/import', 'ProductImportController@create')->name('admin.product.import');
+    Route::post('product/import', 'ProductImportController@preview')->name('admin.product.import.preview');
+    Route::post('product/import/confirm', 'ProductImportController@confirm')->name('admin.product.import.confirm');
+    Route::post('product/import/cancel', 'ProductImportController@cancel')->name('admin.product.import.cancel');
     Route::crud('product', 'ProductCrudController');
     Route::crud('customer', 'CustomerCrudController');
     Route::crud('contact-message', 'ContactMessageCrudController');
@@ -29,6 +35,10 @@ Route::group([
     Route::post('process-orders/advance', 'ProcessOrdersController@advance')->name('admin.process-orders.advance');
     Route::crud('payment', 'PaymentCrudController');
     Route::crud('promotion', 'PromotionCrudController');
+    Route::get('drop-subscriber/export', 'DropSubscriberCrudController@export')->name('admin.drop-subscriber.export');
+    Route::crud('drop-subscriber', 'DropSubscriberCrudController');
+    Route::get('drop-alert/create', 'DropAlertController@create')->name('admin.drop-alert.create');
+    Route::post('drop-alert', 'DropAlertController@store')->name('admin.drop-alert.store');
     Route::crud('loyalty-transaction', 'LoyaltyTransactionCrudController');
     Route::crud('shipment', 'ShipmentCrudController');
     Route::crud('setting', 'SettingCrudController');

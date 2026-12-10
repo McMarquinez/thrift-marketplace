@@ -43,6 +43,7 @@ class ProductCrudController extends CrudController
         CRUD::addClause('withReservedQuantity');
         CRUD::addClause('with', 'images');
         CRUD::addButtonFromModelFunction('line', 'view_in_shop', 'shopLinkButton', 'beginning');
+        CRUD::addButtonFromView('top', 'product_import_export', 'product_import_export', 'end');
 
         CRUD::addColumn([
             'name' => 'photo',
@@ -111,9 +112,16 @@ class ProductCrudController extends CrudController
     {
         CRUD::setValidation(ProductRequest::class);
 
-        CRUD::field('sku')->hint('Unique inventory identifier. Example: TS-000001');
+        CRUD::field('sku')->label('SKU')
+            ->default($this->crud->getCurrentOperation() === 'create' ? \App\Models\Product::nextSku() : null)
+            ->hint('Filled in with the next free code. Change it if you like; leave it blank to get one automatically.');
         CRUD::field('name');
-        CRUD::field('slug')->hint('URL slug. Example: vintage-denim-jacket');
+        CRUD::addField([
+            'name' => 'slug',
+            'type' => 'auto_slug',
+            'source' => 'name',
+            'hint' => 'Made from the name as you type. Edit it to set your own; clear it to go back to automatic.',
+        ]);
         CRUD::addField([
             'name' => 'product_photos',
             'label' => 'Photos',
@@ -202,11 +210,14 @@ class ProductCrudController extends CrudController
 
         $request = $this->crud->getRequest();
 
+        $crop = $request->filled('cover_crop') ? json_decode((string) $request->input('cover_crop'), true) : null;
+
         app(ProductPhotoService::class)->sync(
             $product,
             (array) $request->file('new_photos', []),
             (array) $request->input('remove_photos', []),
             $request->input('cover_photo'),
+            is_array($crop) ? $crop : null,
         );
     }
 }

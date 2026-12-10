@@ -20,10 +20,11 @@ class CatalogController extends Controller
     {
         $query = Product::query()
             ->published()
+            ->visibleInShop(Store::soldVisibleDays())
             ->with([
                 'category:id,name,slug',
                 'brand:id,name,slug',
-                'images:id,product_id,path,alt_text,sort_order,is_primary',
+                'images:id,product_id,path,sizes,alt_text,sort_order,is_primary',
             ])
             ->withReservedQuantity();
 
@@ -57,6 +58,12 @@ class CatalogController extends Controller
             $query->available();
         }
 
+        // Counted before sorting: how many of the matches can still be bought.
+        $availableTotal = (clone $query)->available()->count();
+
+        // What you can buy comes first; reserved and sold items follow.
+        $query->availableFirst();
+
         match ($request->input('sort')) {
             'price_asc' => $query->orderBy('price'),
             'price_desc' => $query->orderByDesc('price'),
@@ -68,7 +75,8 @@ class CatalogController extends Controller
 
         $perPage = min(max((int) $request->input('per_page', 24), 1), 60);
 
-        return ProductResource::collection($query->paginate($perPage)->withQueryString());
+        return ProductResource::collection($query->paginate($perPage)->withQueryString())
+            ->additional(['meta' => ['available_total' => $availableTotal]]);
     }
 
     /**
@@ -100,7 +108,7 @@ class CatalogController extends Controller
             ->with([
                 'category:id,name,slug',
                 'brand:id,name,slug',
-                'images:id,product_id,path,alt_text,sort_order,is_primary',
+                'images:id,product_id,path,sizes,alt_text,sort_order,is_primary',
             ])
             ->withReservedQuantity()
             ->whereNotIn('id', $exclude);
@@ -130,7 +138,7 @@ class CatalogController extends Controller
         $product->load([
             'category:id,name,slug',
             'brand:id,name,slug',
-            'images:id,product_id,path,alt_text,sort_order,is_primary',
+            'images:id,product_id,path,sizes,alt_text,sort_order,is_primary',
         ]);
 
         $product->loadReservedQuantity();

@@ -19,6 +19,26 @@ class ProductRequest extends FormRequest
     }
 
     /**
+     * SKU and slug fill themselves when left blank; whatever is typed is kept.
+     */
+    protected function prepareForValidation(): void
+    {
+        $id = $this->route('id');
+        $fill = [];
+
+        $sku = trim((string) $this->input('sku', ''));
+        $fill['sku'] = $sku !== '' ? $sku : ($id ? \App\Models\Product::withTrashed()->find($id)?->sku : null) ?? \App\Models\Product::nextSku();
+
+        $slug = \Illuminate\Support\Str::slug((string) $this->input('slug', ''));
+        if ($slug === '' && trim((string) $this->input('name', '')) !== '') {
+            $slug = \App\Models\Product::uniqueSlug((string) $this->input('name'), $id ? (int) $id : null);
+        }
+        $fill['slug'] = $slug;
+
+        $this->merge($fill);
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array
@@ -45,7 +65,10 @@ class ProductRequest extends FormRequest
             'new_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'remove_photos' => ['nullable', 'array'],
             'remove_photos.*' => ['integer'],
-            'cover_photo' => ['nullable', 'integer'],
+            // An existing photo id, or "new:N" for the Nth photo uploaded now.
+            'cover_photo' => ['nullable', 'regex:/^(new:)?\d+$/'],
+            // Square frame for the cover's shop card: JSON {x, y, w, h} as fractions.
+            'cover_crop' => ['nullable', 'json'],
         ];
     }
 
