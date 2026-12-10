@@ -56,7 +56,13 @@ class StorefrontCheckoutController extends Controller
 
         $subtotal = round(array_sum(array_column($lines, 'subtotal')), 2);
         $shippingFee = Store::deliveryFee((string) ($data['delivery_method'] ?? Store::DELIVERY_LOCAL));
-        $result = $this->promotionService->resolve($lines, $shippingFee, $data['promo_code'] ?? null);
+        $result = $this->promotionService->resolve(
+            $lines,
+            $shippingFee,
+            $data['promo_code'] ?? null,
+            userId: $request->user()?->id,
+            email: $request->user()?->email,
+        );
         $promotion = $result['promotion'];
 
         $itemsAfterDiscount = max(0, $subtotal - $result['discount']);

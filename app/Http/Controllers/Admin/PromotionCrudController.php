@@ -52,6 +52,12 @@ class PromotionCrudController extends CrudController
             'function_name' => 'usageForAdmin',
         ]);
         CRUD::addColumn([
+            'name' => 'per_customer',
+            'label' => 'Per customer',
+            'type' => 'model_function',
+            'function_name' => 'perCustomerForAdmin',
+        ]);
+        CRUD::addColumn([
             'name' => 'state',
             'label' => 'Status',
             'type' => 'model_function',
@@ -96,9 +102,13 @@ class PromotionCrudController extends CrudController
         CRUD::field('starts_at')->type('datetime')->label('Starts (optional)')->wrapper(['class' => 'form-group col-md-6']);
         CRUD::field('ends_at')->type('datetime')->label('Ends (optional)')->wrapper(['class' => 'form-group col-md-6']);
         CRUD::field('usage_limit')->type('number')->label('Usage limit (optional)')->attributes(['step' => 1, 'min' => 1])
-            ->hint('Total orders that can use it. Cancelled and expired orders give their use back.')
+            ->hint('Total orders that can use it, across all customers. Cancelled and expired orders give their use back.')
             ->wrapper(['class' => 'form-group col-md-6']);
-        CRUD::field('is_active')->type('checkbox')->label('Switched on')->default(true)->wrapper(['class' => 'form-group col-md-6']);
+        CRUD::field('per_customer_limit')->type('number')->label('Uses per customer')->attributes(['step' => 1, 'min' => 1])
+            ->default(1)
+            ->hint('How many orders one customer (by account or email) can use it on. Leave empty for no limit.')
+            ->wrapper(['class' => 'form-group col-md-6']);
+        CRUD::field('is_active')->type('checkbox')->label('Switched on')->default(true)->wrapper(['class' => 'form-group col-md-12']);
         CRUD::field('description')->type('text')->label('Note for customers (optional)')
             ->hint('Shown in the cart when it applies. Example: Thanks for shopping with your neighbors!');
     }

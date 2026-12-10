@@ -15,10 +15,18 @@ class PromotionService
 {
     /**
      * @param array<int, array{category_id: int|null, subtotal: float}> $lines
+     * @param ?int $userId    signed-in customer, for the per-customer limit
+     * @param ?string $email   customer email, for the per-customer limit (guest checkout)
      * @return array{promotion: ?Promotion, discount: float, code_error: ?string, notice: ?string}
      */
-    public function resolve(array $lines, float $shippingFee, ?string $code, bool $lock = false): array
-    {
+    public function resolve(
+        array $lines,
+        float $shippingFee,
+        ?string $code,
+        bool $lock = false,
+        ?int $userId = null,
+        ?string $email = null,
+    ): array {
         $subtotal = round(array_sum(array_column($lines, 'subtotal')), 2);
         $code = strtoupper(trim((string) $code));
 
@@ -29,7 +37,7 @@ class PromotionService
             $automatic->lockForUpdate();
         }
         foreach ($automatic->get() as $promotion) {
-            if ($this->ineligibleReason($promotion, $lines, $subtotal, $shippingFee) === null) {
+            if ($this->ineligibleReason($promotion, $lines, $subtotal, $shippingFee, $userId, $email) === null) {
                 $candidates[] = $promotion;
             }
         }
@@ -46,7 +54,7 @@ class PromotionService
 
             if (! $codePromotion) {
                 $codeError = "The code {$code} isn't valid or has ended.";
-            } elseif (($reason = $this->ineligibleReason($codePromotion, $lines, $subtotal, $shippingFee)) !== null) {
+            } elseif (($reason = $this->ineligibleReason($codePromotion, $lines, $subtotal, $shippingFee, $userId, $email)) !== null) {
                 $codeError = $reason;
                 $codePromotion = null;
             } else {
@@ -81,8 +89,14 @@ class PromotionService
     /**
      * @param array<int, array{category_id: int|null, subtotal: float}> $lines
      */
-    public function ineligibleReason(Promotion $promotion, array $lines, float $subtotal, float $shippingFee): ?string
-    {
+    public function ineligibleReason(
+        Promotion $promotion,
+        array $lines,
+        float $subtotal,
+        float $shippingFee,
+        ?int $userId = null,
+        ?string $email = null,
+    ): ?string {
         $name = $promotion->code ?? $promotion->name;
 
         if ($promotion->min_subtotal !== null && $subtotal < (float) $promotion->min_subtotal) {
@@ -99,6 +113,12 @@ class PromotionService
 
         if (! $promotion->hasUsesLeft()) {
             return "{$name} has been fully used.";
+        }
+
+        if (! $promotion->hasUsesLeftFor($userId, $email)) {
+            return $promotion->per_customer_limit === 1
+                ? "You've already used {$name}. It can be used once per customer."
+                : "You've already used {$name} the most times allowed ({$promotion->per_customer_limit} per customer).";
         }
 
         return null;

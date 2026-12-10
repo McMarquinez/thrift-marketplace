@@ -41,6 +41,7 @@ class PromotionRequest extends FormRequest
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
             'usage_limit' => ['nullable', 'integer', 'min:1'],
+            'per_customer_limit' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:255'],
         ];

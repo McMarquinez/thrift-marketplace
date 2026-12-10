@@ -75,6 +75,8 @@ class OrderService
                 $shippingFee,
                 $payload['promo_code'] ?? null,
                 lock: true,
+                userId: $user?->id,
+                email: (string) ($payload['customer_email'] ?? $user?->email ?? ''),
             );
             if ($pricing['code_error'] !== null) {
                 throw ValidationException::withMessages(['promo_code' => $pricing['code_error']]);

@@ -140,6 +140,63 @@ class PromotionsTest extends TestCase
         $this->checkout($product, ['promo_code' => 'ONCE'])->assertCreated();
     }
 
+    public function test_per_customer_limit_stops_the_same_customer_reusing_a_code(): void
+    {
+        $this->promo(['code' => 'WELCOME', 'per_customer_limit' => 1]);
+        $product = $this->product(['stock_quantity' => 5]);
+
+        $this->checkout($product, ['promo_code' => 'WELCOME'])->assertCreated();
+
+        // Same customer (email matched case-insensitively): refused.
+        $this->checkout($product, ['promo_code' => 'WELCOME', 'customer_email' => 'NINA@example.com'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.promo_code.0', "You've already used WELCOME. It can be used once per customer.");
+
+        // A different customer can still use it.
+        $this->checkout($product, ['promo_code' => 'WELCOME', 'customer_email' => 'other@example.com'])->assertCreated();
+
+        // A cancelled order gives the use back.
+        Order::query()->where('customer_email', 'nina@example.com')->update(['status' => Order::STATUS_CANCELLED]);
+        $this->checkout($product, ['promo_code' => 'WELCOME'])->assertCreated();
+    }
+
+    public function test_per_customer_limit_allows_the_set_number_of_uses(): void
+    {
+        $this->promo(['code' => 'TWICE', 'per_customer_limit' => 2]);
+        $product = $this->product(['stock_quantity' => 5]);
+
+        $this->checkout($product, ['promo_code' => 'TWICE'])->assertCreated();
+        $this->checkout($product, ['promo_code' => 'TWICE'])->assertCreated();
+        $this->checkout($product, ['promo_code' => 'TWICE'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.promo_code.0', "You've already used TWICE the most times allowed (2 per customer).");
+    }
+
+    public function test_cart_quote_reports_a_code_the_customer_already_used(): void
+    {
+        $promotion = $this->promo(['code' => 'ONCEEACH', 'per_customer_limit' => 1]);
+        $product = $this->product(['price' => 250]);
+        $user = User::factory()->create();
+
+        // An earlier order from this account, placed with a different email.
+        $this->checkout($product, ['promo_code' => 'ONCEEACH', 'customer_email' => 'old@example.com'])->assertCreated();
+        Order::query()->first()->update(['user_id' => $user->id]);
+
+        $this->actingAs($user)->postJson('/checkout/quote', [
+            'promo_code' => 'onceeach',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertOk()
+            ->assertJsonPath('data.discount_amount', 0)
+            ->assertJsonPath('data.promo_error', "You've already used ONCEEACH. It can be used once per customer.");
+
+        $this->actingAs(User::factory()->create())->postJson('/checkout/quote', [
+            'promo_code' => 'onceeach',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertOk()->assertJsonPath('data.promo_error', null);
+
+        $this->assertSame(1, $promotion->usesCountFor($user->id, null));
+    }
+
     public function test_cart_quote_previews_discount_and_reports_code_problems(): void
     {
         $this->promo(['code' => 'TEN', 'type' => Promotion::TYPE_FIXED, 'value' => 10, 'description' => 'Thanks neighbor!']);
@@ -184,6 +241,7 @@ class PromotionsTest extends TestCase
             ->get('/admin/promotion/create')
             ->assertOk()
             ->assertSee('Promo code')
+            ->assertSee('Uses per customer')
             ->assertSee('Leave empty to apply it automatically', false);
     }
 
@@ -196,10 +254,11 @@ class PromotionsTest extends TestCase
             'code' => ' welcome-5 ',
             'type' => Promotion::TYPE_PERCENT,
             'value' => 5,
+            'per_customer_limit' => 1,
             'is_active' => 1,
         ])->assertRedirect();
 
-        $this->assertDatabaseHas('promotions', ['code' => 'WELCOME-5', 'name' => 'Welcome']);
+        $this->assertDatabaseHas('promotions', ['code' => 'WELCOME-5', 'name' => 'Welcome', 'per_customer_limit' => 1]);
 
         $this->actingAs($admin, backpack_guard_name())->post('/admin/promotion', [
             'name' => 'Too much',

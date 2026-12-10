@@ -37,6 +37,7 @@ class Promotion extends Model
         'starts_at',
         'ends_at',
         'usage_limit',
+        'per_customer_limit',
         'is_active',
         'description',
     ];
@@ -49,6 +50,7 @@ class Promotion extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'usage_limit' => 'integer',
+            'per_customer_limit' => 'integer',
             'is_active' => 'boolean',
         ];
     }
@@ -95,19 +97,58 @@ class Promotion extends Model
      */
     public function usesCount(): int
     {
+        return $this->countedOrders()->count();
+    }
+
+    public function hasUsesLeft(): bool
+    {
+        return $this->usage_limit === null || $this->usesCount() < $this->usage_limit;
+    }
+
+    /**
+     * Uses by one customer: orders placed from their account, or (for guest
+     * checkout) with their email. Same counting rules as usesCount().
+     */
+    public function usesCountFor(?int $userId, ?string $email): int
+    {
+        $email = strtolower(trim((string) $email));
+        if ($userId === null && $email === '') {
+            return 0;
+        }
+
+        return $this->countedOrders()
+            ->where(function ($q) use ($userId, $email) {
+                if ($userId !== null) {
+                    $q->orWhere('user_id', $userId);
+                }
+                if ($email !== '') {
+                    $q->orWhereRaw('LOWER(customer_email) = ?', [$email]);
+                }
+            })
+            ->count();
+    }
+
+    public function hasUsesLeftFor(?int $userId, ?string $email): bool
+    {
+        return $this->per_customer_limit === null
+            || $this->usesCountFor($userId, $email) < $this->per_customer_limit;
+    }
+
+    /** Orders that hold a use of this promotion. */
+    private function countedOrders(): HasMany
+    {
         return $this->orders()
             ->whereNotIn('status', [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED])
             ->where(function ($q) {
                 $q->where('status', '!=', Order::STATUS_PENDING_PAYMENT)
                     ->orWhereNull('expires_at')
                     ->orWhere('expires_at', '>', now());
-            })
-            ->count();
+            });
     }
 
-    public function hasUsesLeft(): bool
+    public function perCustomerForAdmin(): string
     {
-        return $this->usage_limit === null || $this->usesCount() < $this->usage_limit;
+        return $this->per_customer_limit === null ? 'No limit' : $this->per_customer_limit.' per customer';
     }
 
     /** Short customer-facing label: "20% off", "₱100 off", "Free shipping". */
