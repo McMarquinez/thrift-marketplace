@@ -60,7 +60,7 @@
                 <tr>
                     <td align="center" style="padding:20px 24px 28px;">
                         <a href="{{ $shopUrl }}" style="display:inline-block;padding:14px 28px;border-radius:12px;background:#0f5c47;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;">Shop the drop</a>
-                        <p style="margin:12px 0 0;font-size:13px;color:#66736e;">First to check out gets it. We don't restock.</p>
+                        <p style="margin:12px 0 0;font-size:13px;color:#66736e;">First to check out gets it.</p>
                     </td>
                 </tr>
             </table>

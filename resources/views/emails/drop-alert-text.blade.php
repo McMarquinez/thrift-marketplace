@@ -13,7 +13,7 @@ Fresh steals just landed. Most are one of one.
 @endforeach
 
 Shop the drop: {{ $shopUrl }}
-First to check out gets it. We don't restock.
+First to check out gets it.
 
 You're getting this because you asked {{ $storeName }} to tell you about new drops.
 Unsubscribe: {{ $unsubscribeUrl }}
