@@ -402,6 +402,21 @@ const dropAlertFormMarkup = (source, productId) => {
         </form>`;
 };
 
+/* Header account menu: close it on a click outside or Escape. */
+document.addEventListener('click', (event) => {
+    document.querySelectorAll('[data-account-menu][open]').forEach((menu) => {
+        if (!menu.contains(event.target)) menu.open = false;
+    });
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('[data-account-menu][open]').forEach((menu) => {
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+    });
+});
+
 if (navigator.share) {
     document.querySelectorAll('[data-share-native]').forEach((button) => { button.hidden = false; });
 }

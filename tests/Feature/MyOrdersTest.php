@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Promotion;
 use App\Models\User;
+use App\Services\LoyaltyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,7 +17,8 @@ class MyOrdersTest extends TestCase
 
     public function test_guests_are_sent_to_log_in(): void
     {
-        $this->get('/my-orders')->assertRedirect('/login');
+        $this->get('/account')->assertRedirect('/login');
+        $this->get('/account/orders')->assertRedirect('/login');
     }
 
     public function test_customer_sees_only_their_own_orders_newest_first(): void
@@ -29,7 +32,7 @@ class MyOrdersTest extends TestCase
         $theirs = $this->placeOrder($other, $product, ['customer_email' => 'other@example.com']);
 
         $this->actingAs($nina)
-            ->get('/my-orders')
+            ->get('/account/orders')
             ->assertOk()
             ->assertSeeInOrder([$second, $first])
             ->assertDontSee($theirs)
@@ -42,9 +45,47 @@ class MyOrdersTest extends TestCase
     public function test_empty_state(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get('/my-orders')
+            ->get('/account/orders')
             ->assertOk()
             ->assertSee('No orders yet');
+    }
+
+    public function test_old_my_orders_link_redirects_into_the_account(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/my-orders')
+            ->assertRedirect('/account/orders');
+    }
+
+    public function test_account_shows_points_earned_total_saved_and_latest_orders(): void
+    {
+        $nina = User::factory()->create(['name' => 'Nina Cruz', 'email' => 'nina@example.com']);
+        $product = $this->makeProduct(['price' => 1000, 'stock_quantity' => 5]);
+        Promotion::query()->create(['name' => 'Sale', 'code' => null, 'type' => 'fixed', 'value' => 200, 'is_active' => true]);
+
+        $paid = $this->placeOrder($nina, $product);
+        $pending = $this->placeOrder($nina, $product);
+        $paidOrder = Order::query()->where('order_number', $paid)->firstOrFail();
+        $paidOrder->update(['status' => Order::STATUS_PAID, 'payment_status' => 'paid']);
+        app(LoyaltyService::class)->syncOrder($paidOrder->fresh());
+
+        $this->actingAs($nina)
+            ->get('/account')
+            ->assertOk()
+            ->assertSee('My account')
+            ->assertSee('Hi, Nina')
+            ->assertSeeInOrder(['Points balance', '40', 'Points earned', '40', 'Total saved', '₱200'])
+            ->assertSeeInOrder([$pending, $paid])
+            ->assertSee('nina@example.com');
+    }
+
+    public function test_account_empty_state(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/account')
+            ->assertOk()
+            ->assertSee('No orders yet')
+            ->assertSee('Total saved');
     }
 
     private function placeOrder(User $user, Product $product, array $overrides = []): string

@@ -18,6 +18,8 @@
                 <p class="section-sub">Earn points on every paid order and use them as a discount at checkout.</p>
             </div>
 
+            @include('storefront.partials.account-tabs')
+
             <section class="card rewards-balance" aria-label="Points balance">
                 <div>
                     <p class="muted small">Your points</p>
