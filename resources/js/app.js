@@ -255,6 +255,90 @@ const copyText = async (text, near = null) => {
     }
 };
 
+/* ------------------------------------------------------------------ *
+ * Our own dialogs (never the browser's confirm/alert/prompt)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Ask a yes/no question in a modal. Resolves true when confirmed.
+ * tone: 'primary' (default) or 'danger'.
+ */
+const confirmDialog = ({ title = 'Are you sure?', message = '', ok = 'Confirm', cancel = 'Cancel', tone = 'primary' } = {}) => new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'confirm-dialog';
+    dialog.setAttribute('aria-labelledby', 'confirmDialogTitle');
+    dialog.innerHTML = `
+        <form method="dialog" class="confirm-dialog-body">
+            <h2 id="confirmDialogTitle" class="confirm-dialog-title">${escapeHtml(title)}</h2>
+            ${message ? `<p class="confirm-dialog-text">${escapeHtml(message)}</p>` : ''}
+            <div class="confirm-dialog-actions">
+                <button type="submit" value="cancel" class="btn btn-outline">${escapeHtml(cancel)}</button>
+                <button type="submit" value="ok" class="btn ${tone === 'danger' ? 'btn-danger' : 'btn-primary'}" autofocus>${escapeHtml(ok)}</button>
+            </div>
+        </form>`;
+    (openModal() || document.body).appendChild(dialog);
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close('cancel'); // click on the backdrop
+    });
+    dialog.addEventListener('close', () => {
+        resolve(dialog.returnValue === 'ok');
+        dialog.remove();
+    }, { once: true });
+    dialog.showModal();
+});
+
+/** Show a link the visitor can copy by hand, when the clipboard is blocked. */
+const copyLinkDialog = (url) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'confirm-dialog';
+    dialog.setAttribute('aria-labelledby', 'copyDialogTitle');
+    dialog.innerHTML = `
+        <form method="dialog" class="confirm-dialog-body">
+            <h2 id="copyDialogTitle" class="confirm-dialog-title">Copy this link</h2>
+            <p class="confirm-dialog-text">Your browser didn't let us copy it. Press and hold (or Ctrl+C) to copy:</p>
+            <input class="confirm-dialog-field" type="text" readonly value="${escapeHtml(url)}" aria-label="Link to copy">
+            <div class="confirm-dialog-actions">
+                <button type="submit" class="btn btn-primary">Done</button>
+            </div>
+        </form>`;
+    (openModal() || document.body).appendChild(dialog);
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.showModal();
+    const field = dialog.querySelector('input');
+    field.focus();
+    field.select();
+};
+
+/* Plain (non-JS) forms: show progress on the button and block double clicks. */
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || form.method === 'dialog' || 'noLoading' in form.dataset) return;
+    if (form.dataset.submitting === '1') {
+        event.preventDefault();
+        return;
+    }
+    const button = event.submitter || form.querySelector('[type="submit"]');
+    // Wait until every handler has run: forms sent by script cancel the
+    // submit and show their own progress.
+    setTimeout(() => {
+        if (event.defaultPrevented) return;
+        form.dataset.submitting = '1';
+        if (button) {
+            button.classList.add('is-loading');
+            button.setAttribute('aria-busy', 'true');
+        }
+    }, 0);
+});
+
+window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    document.querySelectorAll('form[data-submitting]').forEach((form) => { delete form.dataset.submitting; });
+    document.querySelectorAll('.is-loading[aria-busy]').forEach((button) => {
+        button.classList.remove('is-loading');
+        button.removeAttribute('aria-busy');
+    });
+});
+
 /* "Notify me for the next drop": send in the background, answer inline. */
 document.addEventListener('submit', async (event) => {
     const form = event.target.closest('[data-drop-alert-form]');
@@ -341,7 +425,7 @@ document.addEventListener('click', async (event) => {
         const ok = await copyText(url, copyButton);
         const label = copyButton.querySelector('[data-share-copy-label]');
         if (!ok) {
-            window.prompt('Copy this link:', url);
+            copyLinkDialog(url);
             return;
         }
         showToast('Link copied — paste it in your group chat.');
@@ -1166,8 +1250,15 @@ if (cartPage) {
         if (event.target.name === 'delivery_method' || event.target.name === 'payment_method') render();
     });
 
-    refs.clear.addEventListener('click', () => {
-        if (!window.confirm('Remove all items from your cart?')) return;
+    refs.clear.addEventListener('click', async () => {
+        const yes = await confirmDialog({
+            title: 'Clear your cart?',
+            message: 'All items will be removed from your cart.',
+            ok: 'Clear cart',
+            cancel: 'Keep items',
+            tone: 'danger',
+        });
+        if (!yes) return;
         state.cart = [];
         clearStatus();
         persist();

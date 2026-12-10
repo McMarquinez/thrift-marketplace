@@ -131,7 +131,18 @@ class PaymentOptionsTest extends TestCase
         $this->actingAs($admin, backpack_guard_name())
             ->get('/admin/process-orders?stage=payment')
             ->assertOk()
-            ->assertSee('View proof');
+            ->assertSee('View proof')
+            ->assertSee('data-bs-target="#proofModal"', false)
+            ->assertSee('id="proofModal"', false)
+            ->assertDontSee('target="_blank" rel="noopener"><i class="la la-image"></i> View proof', false)
+            // Confirms use our modal, never the browser's confirm().
+            ->assertSee('data-confirm-title="Mark '.$order->order_number.' as paid?"', false)
+            ->assertDontSee('return confirm(', false);
+
+        $this->actingAs($admin, backpack_guard_name())
+            ->get('/admin/order')
+            ->assertOk()
+            ->assertDontSee('return confirm(', false);
     }
 
     public function test_customer_cannot_upload_proof_for_someone_elses_order(): void

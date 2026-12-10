@@ -1,17 +1,27 @@
 @php
+    use App\Models\Order;
     use App\Services\OrderWorkflow;
+    use App\Support\Store;
 
     $next = OrderWorkflow::nextStep($entry);
-    $confirm = $entry->status === \App\Models\Order::STATUS_PENDING_PAYMENT
-        ? 'Confirm you received the GCash payment for '.$entry->order_number.'? This finalizes stock.'
-        : (OrderWorkflow::cashDue($entry) && ($next['status'] ?? null) === \App\Models\Order::STATUS_COMPLETED
-            ? 'Confirm you collected '.\App\Support\Store::money((float) $entry->total).' in cash for '.$entry->order_number.'?'
-            : null);
+    $confirm = match (true) {
+        $entry->status === Order::STATUS_PENDING_PAYMENT => [
+            'title' => 'Mark '.$entry->order_number.' as paid?',
+            'message' => 'Only continue if you received '.Store::money((float) $entry->total).' in GCash. This finalizes stock.',
+            'ok' => 'Yes, mark paid',
+        ],
+        OrderWorkflow::cashDue($entry) && ($next['status'] ?? null) === Order::STATUS_COMPLETED => [
+            'title' => 'Cash received?',
+            'message' => 'Confirm you collected '.Store::money((float) $entry->total).' in cash for '.$entry->order_number.'.',
+            'ok' => 'Yes, cash received',
+        ],
+        default => null,
+    };
 @endphp
 
 @if ($next)
     <form method="POST" action="{{ route('admin.order.advance', ['id' => $entry->id]) }}" class="d-inline-block"
-          @if ($confirm) onsubmit="return confirm(@js($confirm));" @endif>
+          @if ($confirm) data-confirm-title="{{ $confirm['title'] }}" data-confirm="{{ $confirm['message'] }}" data-confirm-ok="{{ $confirm['ok'] }}" @endif>
         @csrf
         <input type="hidden" name="from" value="{{ $entry->status }}">
         <button type="submit" class="btn btn-sm btn-success order-next-btn" title="Move to the next step">
@@ -22,7 +32,10 @@
 
 @if (OrderWorkflow::canCancel($entry))
     <form method="POST" action="{{ route('admin.order.cancel', ['id' => $entry->id]) }}" class="d-inline-block"
-          onsubmit="return confirm(@js('Cancel '.$entry->order_number.'? Items go back in stock and any points are returned.'));">
+          data-confirm-title="Cancel {{ $entry->order_number }}?"
+          data-confirm="Items go back in stock and any points are returned. This can't be undone."
+          data-confirm-ok="Cancel order"
+          data-confirm-tone="danger">
         @csrf
         <button type="submit" class="btn btn-sm btn-link text-danger" title="Cancel this order">
             <i class="la la-times"></i> Cancel
