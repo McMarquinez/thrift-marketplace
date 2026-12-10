@@ -1347,6 +1347,13 @@ textarea {
 
 .toast {
     position: fixed;
+    /* Shown as a popover (top layer, above modal dialogs): reset its UA box styles. */
+    inset: auto;
+    margin: 0;
+    border: 0;
+    overflow: visible;
+    width: max-content;
+    height: auto;
     left: 50%;
     bottom: 24px;
     z-index: 80;
@@ -1363,6 +1370,10 @@ textarea {
     transform: translate(-50%, 16px);
     opacity: 0;
     transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast:not(.show) {
+    pointer-events: none;
 }
 
 .toast.show {

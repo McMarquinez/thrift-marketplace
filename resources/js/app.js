@@ -60,17 +60,40 @@ const resolveImage = (path) => {
 
 const productImage = (product) => resolveImage(product?.primary_image?.path || product?.images?.[0]?.path || '');
 
+// The open modal <dialog>, if any. Modal dialogs sit in the browser's top layer
+// (no z-index can beat them) and make everything outside them inert.
+const openModal = () => [...document.querySelectorAll('dialog[open]')].pop() || null;
+
 let toastTimer;
+let toastHideTimer;
 const showToast = (html) => {
     const toast = document.getElementById('toast');
     if (!toast) return;
+    const supportsPopover = typeof toast.showPopover === 'function';
+
+    // Live inside the open modal so the toast (and its links) stay clickable,
+    // and open as a popover so it is drawn above the modal.
+    const host = openModal() || document.body;
+    if (toast.parentElement !== host) {
+        if (supportsPopover && toast.matches(':popover-open')) toast.hidePopover();
+        host.appendChild(toast);
+    }
+
+    clearTimeout(toastTimer);
+    clearTimeout(toastHideTimer);
     toast.innerHTML = html;
     toast.hidden = false;
+    if (supportsPopover) {
+        toast.popover = 'manual';
+        if (!toast.matches(':popover-open')) toast.showPopover();
+    }
     requestAnimationFrame(() => toast.classList.add('show'));
-    clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
         toast.classList.remove('show');
-        setTimeout(() => { toast.hidden = true; }, 250);
+        toastHideTimer = setTimeout(() => {
+            if (supportsPopover && toast.matches(':popover-open')) toast.hidePopover();
+            toast.hidden = true;
+        }, 250);
     }, 3200);
 };
 
@@ -171,20 +194,28 @@ const shareRowMarkup = (product) => {
         </div>`;
 };
 
-const copyText = async (text) => {
+const copyText = async (text, near = null) => {
     try {
         await navigator.clipboard.writeText(text);
         return true;
     } catch {
+        // Fallback: select a hidden field and copy. It must sit inside the open
+        // modal (if any): everything outside a modal dialog is inert, so a field
+        // in <body> can't be selected and the copy silently fails.
         const field = document.createElement('textarea');
         field.value = text;
         field.setAttribute('readonly', '');
         field.style.position = 'fixed';
+        field.style.top = '0';
+        field.style.left = '0';
         field.style.opacity = '0';
-        document.body.appendChild(field);
+        (near?.closest('dialog') || openModal() || document.body).appendChild(field);
+        field.focus();
         field.select();
-        const ok = document.execCommand('copy');
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
         field.remove();
+        near?.focus?.();
         return ok;
     }
 };
@@ -209,7 +240,7 @@ document.addEventListener('click', async (event) => {
 
     const copyButton = event.target.closest('[data-share-copy]');
     if (copyButton) {
-        const ok = await copyText(url);
+        const ok = await copyText(url, copyButton);
         const label = copyButton.querySelector('[data-share-copy-label]');
         if (!ok) {
             window.prompt('Copy this link:', url);
