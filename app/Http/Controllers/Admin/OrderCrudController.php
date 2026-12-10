@@ -66,6 +66,13 @@ class OrderCrudController extends CrudController
         CRUD::column('total')->type('number')->prefix('PHP ')->decimals(2);
         CRUD::column('promotion_code')->label('Promo')->default('');
         CRUD::column('points_redeemed')->label('Points used');
+        CRUD::addColumn([
+            'name' => 'payment_method',
+            'label' => 'Pay by',
+            'type' => 'closure',
+            'function' => fn ($entry) => \App\Support\Store::paymentLabel($entry->payment_method, $entry->delivery_method),
+            'escaped' => true,
+        ]);
         CRUD::column('payment_status');
         CRUD::column('status');
         CRUD::column('shipping_status');

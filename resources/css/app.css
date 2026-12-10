@@ -3216,3 +3216,94 @@ textarea {
         gap: 1.25rem;
     }
 }
+
+/* ------------------------------------------------------------------ *
+ * Payment options and GCash proof of payment
+ * ------------------------------------------------------------------ */
+
+.pay-note {
+    margin: 0.75rem 0 0;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+
+.option-title .pay-method {
+    margin-bottom: 0;
+}
+
+.notice-ok {
+    background: var(--ok-soft);
+    border-color: transparent;
+    color: var(--ok);
+}
+
+.gcash-card,
+.proof-summary {
+    margin-top: 1.5rem;
+    padding: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+}
+
+.gcash-card-title,
+.proof-summary-title {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.gcash-card-text {
+    margin: 0 0 1rem;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+}
+
+.gcash-deadline {
+    display: inline-block;
+    margin-top: 0.35rem;
+    color: var(--warn);
+    font-weight: 600;
+}
+
+.gcash-qr {
+    display: block;
+    width: min(240px, 100%);
+    aspect-ratio: 1;
+    margin: 0 auto;
+    padding: 8px;
+    object-fit: contain;
+    background: #fff;
+    border: 3px solid var(--ink);
+    border-radius: 14px;
+}
+
+.gcash-account {
+    margin: 0.6rem 0 1.25rem;
+    text-align: center;
+    font-size: 0.875rem;
+    color: var(--muted);
+}
+
+.gcash-form .form-status {
+    margin-bottom: 1rem;
+}
+
+.gcash-form .btn {
+    margin-top: 1.25rem;
+}
+
+.gcash-form input[type="file"] {
+    padding: 0.55rem 0.85rem;
+}
+
+.proof-summary .summary-lines {
+    margin-top: 0.25rem;
+}

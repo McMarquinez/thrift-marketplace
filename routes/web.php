@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\StorefrontSessionController;
 use App\Http\Controllers\Auth\StorefrontUserRegistrationController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DropAlertController;
+use App\Http\Controllers\OrderPaymentProofController;
 use App\Http\Controllers\ProductPageController;
 use App\Http\Controllers\StorefrontCheckoutController;
 use Illuminate\Support\Facades\Route;
@@ -54,9 +55,12 @@ Route::middleware('auth')->group(function (): void {
         ]);
     })->name('storefront.rewards');
 
-    Route::get('/order-confirmation', function () {
-        return view('storefront.order-confirmation');
-    })->name('storefront.confirmation');
+    Route::get('/order-confirmation', [OrderPaymentProofController::class, 'show'])
+        ->name('storefront.confirmation');
+
+    Route::post('/orders/{orderNumber}/payment-proof', [OrderPaymentProofController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('storefront.payment-proof');
 });
 
 Route::view('/privacy', 'storefront.privacy')->name('storefront.privacy');

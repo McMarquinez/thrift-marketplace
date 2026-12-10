@@ -85,12 +85,16 @@ class OrderService
             $discountAmount = $pricing['discount'];
 
             $customer = $this->findOrCreateCustomer($payload);
+            $paymentMethod = (string) $payload['payment_method'];
+            $cashOnDelivery = $paymentMethod === Order::PAYMENT_COD;
 
             $order = Order::query()->create([
                 'order_number' => $this->generateOrderNumber(),
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
-                'status' => Order::STATUS_PENDING_PAYMENT,
+                // Cash orders are confirmed right away and paid when handed over;
+                // GCash orders wait for payment within the payment window.
+                'status' => $cashOnDelivery ? Order::STATUS_PROCESSING : Order::STATUS_PENDING_PAYMENT,
                 'subtotal' => round($subtotal, 2),
                 'shipping_fee' => round($shippingFee, 2),
                 'discount_amount' => round($discountAmount, 2),
@@ -98,6 +102,7 @@ class OrderService
                 'promotion_code' => $promotion?->code,
                 'total' => max(0, round($subtotal + $shippingFee - $discountAmount, 2)),
                 'payment_status' => Payment::STATUS_PENDING,
+                'payment_method' => $paymentMethod,
                 'shipping_status' => 'pending',
                 'delivery_method' => $deliveryMethod,
                 'customer_name' => $payload['customer_name'],
@@ -105,11 +110,21 @@ class OrderService
                 'customer_phone' => $payload['customer_phone'] ?? null,
                 'shipping_address' => $shippingAddress,
                 'notes' => $payload['notes'] ?? null,
-                'expires_at' => now()->addMinutes((int) $this->getNumericSetting('payment_window_minutes', 30)),
+                'expires_at' => $cashOnDelivery
+                    ? null
+                    : now()->addMinutes((int) $this->getNumericSetting('payment_window_minutes', 30)),
             ]);
 
             foreach ($orderItems as $item) {
                 $order->items()->create($item);
+            }
+
+            // A confirmed cash order takes its items off the shelf now (the
+            // products are still locked, and stock was checked above).
+            if ($cashOnDelivery) {
+                foreach ($orderItems as $item) {
+                    $products[$item['product_id']]->decrement('stock_quantity', $item['quantity']);
+                }
             }
 
             // Rewards points, applied after promotions and only for signed-in customers.
@@ -133,7 +148,7 @@ class OrderService
             $order->payments()->create([
                 'reference_number' => null,
                 'provider' => null,
-                'method' => (string) $payload['payment_method'],
+                'method' => $paymentMethod,
                 'amount' => round($total, 2),
                 'status' => Payment::STATUS_PENDING,
                 'metadata' => ['source' => 'checkout'],

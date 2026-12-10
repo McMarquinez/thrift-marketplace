@@ -84,6 +84,13 @@ class InventoryService
                 return;
             }
 
+            // Already confirmed and off the shelf (e.g. a cash order): just record the payment.
+            if (in_array($lockedOrder->status, [Order::STATUS_PROCESSING, Order::STATUS_PACKED, Order::STATUS_SHIPPED, Order::STATUS_COMPLETED], true)) {
+                $lockedOrder->update(['payment_status' => 'paid', 'paid_at' => $lockedOrder->paid_at ?? now()]);
+
+                return;
+            }
+
             foreach ($lockedOrder->items as $item) {
                 $product = Product::query()->lockForUpdate()->findOrFail($item->product_id);
 

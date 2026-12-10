@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\Order;
 use App\Support\Store;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreOrderRequest extends FormRequest
 {
@@ -29,6 +31,20 @@ class StoreOrderRequest extends FormRequest
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
         ];
+    }
+
+    /**
+     * Cash is only collected by hand, so courier orders must use GCash.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $delivery = (string) ($this->input('delivery_method') ?: Store::DELIVERY_SHIPPING);
+            if ($this->input('payment_method') === Order::PAYMENT_COD
+                && ! in_array(Order::PAYMENT_COD, Store::paymentMethodsFor($delivery), true)) {
+                $validator->errors()->add('payment_method', 'Cash on delivery is only for local delivery and pickup. Please pay by GCash for shipped orders.');
+            }
+        });
     }
 
     public function messages(): array

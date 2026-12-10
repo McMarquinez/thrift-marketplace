@@ -48,9 +48,10 @@
 
                 <h2>5. Payment</h2>
                 <ul>
-                    <li>We accept GCash. Pay only to the GCash number shown at checkout and on your order.</li>
+                    <li>We accept GCash for all orders, and cash for local delivery and pickup. Pay GCash only to the QR code or number shown on your order.</li>
+                    <li>Cash orders are paid in full when you receive or pick up your items.</li>
                     <li>
-                        Please pay within <strong>{{ $store['paymentWindowMinutes'] }} minutes</strong> of placing your order. If we don't receive
+                        For GCash, please pay and upload your proof of payment within <strong>{{ $store['paymentWindowMinutes'] }} minutes</strong> of placing your order. If we don't receive
                         payment in time, the order is cancelled automatically and the items go back on sale.
                     </li>
                     <li>We check every payment by hand. Your order is confirmed once we've matched your payment.</li>

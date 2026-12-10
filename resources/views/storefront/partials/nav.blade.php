@@ -4,7 +4,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg>
             <strong>Free delivery</strong>&nbsp;nearby — {{ $store['freeDeliveryAreas'] }}
         </span>
-        <span class="announce-item announce-secondary">New drops every week · Pay via GCash</span>
+        <span class="announce-item announce-secondary">New drops every week · Pay via GCash or cash</span>
     </div>
 </div>
 

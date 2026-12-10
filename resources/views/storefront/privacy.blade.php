@@ -29,7 +29,7 @@
                 <ul>
                     <li><strong>Your account:</strong> your name, email address and password. Passwords are stored scrambled (hashed), so nobody, including us, can read them.</li>
                     <li><strong>Your orders:</strong> the name, email, mobile number and delivery address you enter at checkout, what you bought, the delivery method you chose and any notes you add.</li>
-                    <li><strong>Your payments:</strong> the amount and the GCash reference number you give us so we can match your payment. We never ask for and never see your GCash PIN, password or one-time codes.</li>
+                    <li><strong>Your payments:</strong> the amount, date, GCash reference number and payment screenshot you give us so we can match your payment. Only our staff can see your screenshot. We never ask for and never see your GCash PIN, password or one-time codes.</li>
                     <li><strong>Messages:</strong> anything you send us through Contact Us.</li>
                     <li><strong>Drop alerts:</strong> if you tap "Notify me", the email address and (if you choose) the mobile number you give us, and which item you were looking at.</li>
                     <li><strong>Rewards points:</strong> the points you earn and spend, and the orders they came from.</li>

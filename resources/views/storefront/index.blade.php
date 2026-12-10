@@ -162,8 +162,8 @@
                     </li>
                     <li class="step">
                         <span class="step-num">2</span>
-                        <h3>Pay with GCash</h3>
-                        <p>Place your order and send payment to our GCash. We confirm every payment personally.</p>
+                        <h3>Pay cash or GCash</h3>
+                        <p>Pay cash on local delivery or pickup, or scan our GCash QR and upload your receipt. We confirm every payment personally.</p>
                     </li>
                     <li class="step">
                         <span class="step-num">3</span>
@@ -196,7 +196,7 @@
                     </details>
                     <details class="faq-item">
                         <summary>How do I pay?</summary>
-                        <p>Send payment via GCash after placing your order and add the reference number. We confirm each payment by hand before your order goes out.</p>
+                        <p>For local delivery or pickup, you can pay cash when you get your order. You can also pay by GCash: after placing your order, scan our QR code, pay, and upload a screenshot. Shipped orders are paid by GCash before we send them. We confirm each GCash payment by hand.</p>
                     </details>
                     <details class="faq-item">
                         <summary>What does the "Retail" price mean?</summary>

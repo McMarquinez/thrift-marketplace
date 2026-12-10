@@ -77,7 +77,7 @@ class OrderWorkflow
             Order::STATUS_PENDING_PAYMENT => $order->expires_at !== null && $order->expires_at->isPast()
                 ? 'Payment window passed'
                 : 'Waiting for payment',
-            Order::STATUS_PAID, Order::STATUS_PROCESSING => 'Paid · to pack',
+            Order::STATUS_PAID, Order::STATUS_PROCESSING => self::cashDue($order) ? 'Cash on '.($pickup ? 'pickup' : 'delivery').' · to pack' : 'Paid · to pack',
             Order::STATUS_PACKED => $pickup ? 'Packed · to hand over' : ($courier ? 'Packed · to ship' : 'Packed · to deliver'),
             Order::STATUS_SHIPPED => $pickup ? 'Ready for pickup' : ($courier ? 'Shipped' : 'Out for delivery'),
             Order::STATUS_COMPLETED => 'Completed',
@@ -107,11 +107,17 @@ class OrderWorkflow
             ],
             Order::STATUS_SHIPPED => [
                 'status' => Order::STATUS_COMPLETED,
-                'label' => $pickup ? 'Picked up' : 'Mark delivered',
+                'label' => ($pickup ? 'Picked up' : 'Mark delivered').(self::cashDue($order) ? ' · cash received' : ''),
                 'icon' => 'la-flag-checkered',
             ],
             default => null,
         };
+    }
+
+    /** A cash order whose cash hasn't been collected yet. */
+    public static function cashDue(Order $order): bool
+    {
+        return $order->isCashOnDelivery() && $order->payment_status !== Payment::STATUS_PAID;
     }
 
     public static function canCancel(Order $order): bool
@@ -163,7 +169,28 @@ class OrderWorkflow
                 default => $locked->shipping_status,
             };
 
-            $locked->update(['status' => $next['status'], 'shipping_status' => $shippingStatus]);
+            $changes = ['status' => $next['status'], 'shipping_status' => $shippingStatus];
+
+            // Handing over a cash order means the cash was collected.
+            if ($next['status'] === Order::STATUS_COMPLETED && self::cashDue($locked)) {
+                $changes += ['payment_status' => Payment::STATUS_PAID, 'paid_at' => now()];
+
+                $payment = $locked->payments()->latest('id')->first();
+                if ($payment) {
+                    $payment->update(['status' => Payment::STATUS_PAID, 'provider' => $payment->provider ?? 'cash', 'paid_at' => now()]);
+                } else {
+                    $locked->payments()->create([
+                        'method' => Order::PAYMENT_COD,
+                        'provider' => 'cash',
+                        'amount' => (float) $locked->total,
+                        'status' => Payment::STATUS_PAID,
+                        'paid_at' => now(),
+                        'metadata' => ['source' => 'cash_on_handover'],
+                    ]);
+                }
+            }
+
+            $locked->update($changes);
 
             if ($shipment = $locked->shipment) {
                 $shipment->update(array_filter([
