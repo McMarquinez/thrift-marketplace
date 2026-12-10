@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\InsufficientStockException;
 use App\Http\Requests\Api\StoreOrderRequest;
 use App\Http\Resources\OrderResource;
+use App\Models\Order;
 use App\Models\Product;
 use App\Services\LoyaltyService;
 use App\Services\PromotionService;
@@ -99,6 +100,12 @@ class StorefrontCheckoutController extends Controller
 
     public function store(StoreOrderRequest $request): JsonResponse
     {
+        $request->validate([
+            'payment_method' => [Rule::in([Order::PAYMENT_COD, Order::PAYMENT_GCASH])],
+        ], [
+            'payment_method.in' => 'Please choose cash or GCash.',
+        ]);
+
         try {
             $order = $this->orderService->createOrder($request->validated(), $request->user());
 

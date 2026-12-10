@@ -1587,7 +1587,7 @@ GET /api/brands
 ```http
 POST /api/orders
 GET /api/orders/{orderNumber}
-POST /api/orders/{orderNumber}/payment
+POST /api/orders/{orderNumber}/payment   (needs X-Payment-Secret header)
 ```
 
 ## Order Tracking
@@ -1599,7 +1599,7 @@ POST /api/orders/track
 ## Payment Webhook
 
 ```http
-POST /api/payments/webhook
+POST /api/payments/webhook   (needs X-Payment-Secret header = PAYMENT_WEBHOOK_SECRET; refused when unset)
 ```
 
 The exact routes can be adjusted during implementation.

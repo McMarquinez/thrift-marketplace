@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\Order;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -11,7 +13,8 @@ use Throwable;
  *
  * Admin → Settings keys understood here:
  *   store_name, store_tagline, free_delivery_areas, pickup_location,
- *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_url,
+ *   store_contact, shipping_fee, gcash_number, gcash_account_name, gcash_qr_path (uploaded in
+ *   Admin → Payment settings), gcash_qr_url (fallback link),
  *   addon_max_price, loyalty_enabled, loyalty_points_per_100,
  *   loyalty_point_value, loyalty_max_redeem_percent, contact_daily_limit,
  *   business_name, business_address, store_email, return_window_days,
@@ -166,6 +169,45 @@ class Store
     }
 
     /**
+     * Payment methods allowed for a delivery method: cash is only collected
+     * by hand (local delivery or pickup); courier orders are paid by GCash first.
+     *
+     * @return array<int, string>
+     */
+    public static function paymentMethodsFor(string $deliveryMethod): array
+    {
+        return $deliveryMethod === self::DELIVERY_SHIPPING
+            ? [Order::PAYMENT_GCASH]
+            : [Order::PAYMENT_COD, Order::PAYMENT_GCASH];
+    }
+
+    public static function paymentLabel(?string $method, ?string $deliveryMethod = null): string
+    {
+        return match ($method) {
+            Order::PAYMENT_COD => $deliveryMethod === self::DELIVERY_PICKUP ? 'Cash on pickup' : 'Cash on delivery',
+            Order::PAYMENT_GCASH => 'GCash',
+            null, '' => '—',
+            default => ucfirst(str_replace('_', ' ', $method)),
+        };
+    }
+
+    /**
+     * The GCash QR shown to customers: the image uploaded in Payment settings,
+     * or a pasted link (older `gcash_qr_url` setting).
+     */
+    public static function gcashQrUrl(): ?string
+    {
+        $path = self::setting('gcash_qr_path');
+        if (is_string($path) && $path !== '') {
+            return Storage::disk('public')->url($path);
+        }
+
+        $url = self::setting('gcash_qr_url');
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /**
      * Everything the storefront views need, shared as `$store`.
      *
      * @return array<string, mixed>
@@ -182,7 +224,7 @@ class Store
             'shippingFee' => self::shippingFee(),
             'gcashNumber' => (string) self::setting('gcash_number', '09XXXXXXXXX'),
             'gcashAccountName' => (string) self::setting('gcash_account_name', self::name()),
-            'gcashQrUrl' => self::setting('gcash_qr_url'),
+            'gcashQrUrl' => self::gcashQrUrl(),
             'loyaltyEnabled' => self::loyaltyEnabled(),
             'loyaltyPointsPer100' => self::loyaltyPointsPer100(),
             'loyaltyPointValue' => self::loyaltyPointValue(),

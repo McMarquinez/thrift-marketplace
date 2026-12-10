@@ -804,8 +804,10 @@ if (cartPage) {
         phone: $('checkoutPhone'),
         address: $('checkoutAddress'),
         addressField: $('addressField'),
-        paymentMethod: $('checkoutPaymentMethod'),
-        reference: $('checkoutReference'),
+        payCodOption: $('payOptionCod'),
+        payCodTitle: $('payCodTitle'),
+        payCodText: $('payCodText'),
+        payShippingNote: $('payShippingNote'),
         notes: $('checkoutNotes'),
         button: $('checkoutButton'),
         clear: $('clearCartButton'),
@@ -834,6 +836,7 @@ if (cartPage) {
     };
 
     const deliveryMethod = () => refs.form.querySelector('input[name="delivery_method"]:checked')?.value || 'local_delivery';
+    const paymentMethod = () => refs.form.querySelector('input[name="payment_method"]:checked')?.value || 'gcash';
     const deliveryFee = () => (deliveryMethod() === 'shipping' ? shippingFee : 0);
 
     const setStatus = (message, type) => {
@@ -889,6 +892,20 @@ if (cartPage) {
         const isPickup = method === 'pickup';
         refs.addressField.classList.toggle('hidden', isPickup);
         refs.address.required = !isPickup;
+
+        // Cash is only for local delivery and pickup; shipped orders pay by GCash.
+        const cashAllowed = method !== 'shipping';
+        const codInput = refs.payCodOption.querySelector('input');
+        refs.payCodOption.classList.toggle('hidden', !cashAllowed);
+        codInput.disabled = !cashAllowed;
+        if (!cashAllowed && codInput.checked) {
+            refs.form.querySelector('input[name="payment_method"][value="gcash"]').checked = true;
+        }
+        refs.payShippingNote.classList.toggle('hidden', cashAllowed);
+        refs.payCodTitle.textContent = isPickup ? 'Cash on pickup' : 'Cash on delivery';
+        refs.payCodText.textContent = isPickup
+            ? 'Pay in cash when you pick up your order.'
+            : 'Pay in cash when we deliver your order.';
 
         refs.items.innerHTML = state.cart.map((item) => {
             const retailPrice = Number(item.retail_price || 0);
@@ -1146,7 +1163,7 @@ if (cartPage) {
     });
 
     refs.form.addEventListener('change', (event) => {
-        if (event.target.name === 'delivery_method') render();
+        if (event.target.name === 'delivery_method' || event.target.name === 'payment_method') render();
     });
 
     refs.clear.addEventListener('click', () => {
@@ -1162,8 +1179,7 @@ if (cartPage) {
 
         if (!refs.form.reportValidity()) return;
 
-        const reference = refs.reference.value.trim();
-        const notes = [refs.notes.value.trim(), reference ? `GCash Ref: ${reference}` : ''].filter(Boolean).join(' | ');
+        const notes = refs.notes.value.trim();
         const method = deliveryMethod();
 
         const payload = {
@@ -1172,7 +1188,7 @@ if (cartPage) {
             customer_phone: refs.phone.value.trim() || null,
             delivery_method: method,
             shipping_address: method === 'pickup' ? (refs.address.value.trim() || null) : refs.address.value.trim(),
-            payment_method: refs.paymentMethod.value,
+            payment_method: paymentMethod(),
             notes: notes || null,
             promo_code: state.promoCode || null,
             redeem_points: state.usePoints && state.quote?.points_redeemed ? Number(state.quote.points_redeemed) : 0,
@@ -1203,7 +1219,7 @@ if (cartPage) {
             state.cart = [];
             saveCart(state.cart);
             updateCartBadge(state.cart);
-            window.location.href = `/order-confirmation?order_number=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(payload.customer_email)}&total=${encodeURIComponent(json?.data?.pricing?.total ?? '')}`;
+            window.location.href = `/order-confirmation?order_number=${encodeURIComponent(orderNumber)}`;
         } catch {
             setStatus('Network problem while placing your order. Please check your connection and try again.', 'error');
         } finally {
@@ -1223,25 +1239,16 @@ if (cartPage) {
 const confirmationPage = document.getElementById('confirmationPage');
 
 if (confirmationPage) {
-    const params = new URLSearchParams(window.location.search);
-    const orderNumber = params.get('order_number') || '';
-    const email = params.get('email') || '';
-    const total = params.get('total');
-    const meta = document.getElementById('confirmationMeta');
-    const summary = document.getElementById('confirmationSummary');
-    const trackButton = document.getElementById('trackOrderButton');
-
-    if (orderNumber && email) {
-        summary.innerHTML = `
-            <span>Order number</span>
-            <strong>${escapeHtml(orderNumber)}</strong>
-            ${total ? `<span>Total to pay</span><strong>${formatMoney(total)}</strong>` : ''}`;
-        summary.classList.remove('hidden');
-        meta.textContent = `We've reserved your items. Confirmation details are saved to ${email}.`;
-        trackButton.href = `/track-order?order_number=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(email)}`;
-    } else {
-        meta.textContent = 'You can look up your order anytime with your order number and email.';
-    }
+    // "Upload a new one" reopens the GCash proof form after a proof was sent.
+    confirmationPage.addEventListener('click', (event) => {
+        const link = event.target.closest('[data-show-proof-form]');
+        if (!link) return;
+        event.preventDefault();
+        const section = document.getElementById('gcashProof');
+        section?.classList.remove('hidden');
+        document.getElementById('confirmationActions')?.classList.add('hidden');
+        section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 }
 
 /* ------------------------------------------------------------------ *
@@ -1279,6 +1286,19 @@ if (trackOrderPage) {
 
     const DELIVERY_LABELS = { local_delivery: 'Free local delivery', pickup: 'Pickup', shipping: 'Shipping' };
 
+    const paymentText = (order) => {
+        if (order.payment_method === 'cod') {
+            const label = order.delivery_method === 'pickup' ? 'Cash on pickup' : 'Cash on delivery';
+            return order.payment_status === 'paid' ? `${label} · Paid` : label;
+        }
+        if (order.payment_status === 'pending' && order.payment?.proof_submitted) return 'GCash · Proof received, checking';
+        return `GCash · ${humanize(order.payment_status)}`;
+    };
+    const needsProof = (order) => order.status === 'pending_payment'
+        && order.payment_method !== 'cod'
+        && !order.payment?.proof_submitted
+        && (!order.expires_at || new Date(order.expires_at) > new Date());
+
     const setStatus = (message, type) => {
         status.textContent = message;
         status.className = `form-status ${type}`;
@@ -1301,11 +1321,12 @@ if (trackOrderPage) {
                 ? `<p class="notice">This order was ${escapeHtml(order.status)}. If you already paid, please message us and we'll sort it out.</p>`
                 : `<ol class="timeline">${STEPS.map((step, i) => `
                     <li class="${i < current ? 'done' : i === current ? 'current' : ''}">${step.label}</li>`).join('')}</ol>`}
+            ${needsProof(order) ? `<p class="notice">Waiting for your GCash payment. <a class="btn btn-primary btn-sm" href="/order-confirmation?order_number=${encodeURIComponent(order.order_number)}">Pay &amp; upload proof</a></p>` : ''}
             ${items.length ? `<ul class="track-items">${items.map((item) => `
                 <li><span>${escapeHtml(item.product_name)} × ${Number(item.quantity)}</span><span>${formatMoney(item.subtotal)}</span></li>`).join('')}</ul>` : ''}
             <dl class="summary-lines">
                 <div class="summary-line"><dt>Delivery</dt><dd>${escapeHtml(DELIVERY_LABELS[order.delivery_method] || humanize(order.delivery_method))}${Number(order.pricing?.shipping_fee) > 0 ? ` · ${formatMoney(order.pricing.shipping_fee)}` : ''}</dd></div>
-                <div class="summary-line"><dt>Payment</dt><dd>${escapeHtml(humanize(order.payment_status))}</dd></div>
+                <div class="summary-line"><dt>Payment</dt><dd>${escapeHtml(paymentText(order))}</dd></div>
                 <div class="summary-line"><dt>Placed</dt><dd>${order.created_at ? new Date(order.created_at).toLocaleString() : '—'}</dd></div>
                 <div class="summary-line summary-total"><dt>Total</dt><dd>${formatMoney(order.pricing?.total)}</dd></div>
             </dl>`;

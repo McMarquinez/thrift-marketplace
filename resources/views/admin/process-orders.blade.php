@@ -12,10 +12,10 @@
         OrderWorkflow::STAGE_OUT => ['Mark selected as completed', 'la-flag-checkered'],
     ];
     $tips = [
-        OrderWorkflow::STAGE_PAYMENT => 'Check your GCash for these amounts (and any reference in the notes), then mark the ones you received as paid.',
-        OrderWorkflow::STAGE_PACK => 'Paid and waiting. Pack the items, then mark them packed.',
+        OrderWorkflow::STAGE_PAYMENT => 'GCash orders. Open each payment screenshot and check it against your GCash app, then mark the ones you received as paid.',
+        OrderWorkflow::STAGE_PACK => 'Paid, or cash on delivery / pickup. Pack the items, then mark them packed.',
         OrderWorkflow::STAGE_SEND => 'Packed. Send them out, or let pickup customers know their order is ready.',
-        OrderWorkflow::STAGE_OUT => 'On the way or waiting for pickup. Mark them completed once the customer has them.',
+        OrderWorkflow::STAGE_OUT => 'On the way or waiting for pickup. Mark them completed once the customer has them (and you have the cash for COD orders).',
         OrderWorkflow::STAGE_DONE => 'The 50 most recently completed orders.',
     ];
 @endphp
@@ -134,6 +134,28 @@
                                 </td>
                                 <td class="text-end">
                                     <div class="fw-semibold">{{ $money($order->total) }}</div>
+                                    @php $payment = $order->payments->first(); @endphp
+                                    <div class="small">
+                                        <span class="badge bg-{{ $order->payment_method === 'cod' ? 'green' : 'blue' }}-lt">{{ \App\Support\Store::paymentLabel($order->payment_method, $order->delivery_method) }}</span>
+                                        @if ($order->payment_method === 'cod' && $order->payment_status === 'paid')
+                                            <span class="text-success">paid</span>
+                                        @endif
+                                    </div>
+                                    @if ($stage === OrderWorkflow::STAGE_PAYMENT)
+                                        @if ($payment?->proof_path)
+                                            <div class="small mt-1">
+                                                <a href="{{ route('admin.payment.proof', $payment->id) }}" target="_blank" rel="noopener"><i class="la la-image"></i> View proof</a>
+                                            </div>
+                                            <div class="small {{ round((float) $payment->proof_amount, 2) !== round((float) $order->total, 2) ? 'text-danger fw-semibold' : 'text-muted' }}">
+                                                Sent {{ $money($payment->proof_amount) }} · {{ $payment->proof_paid_on?->format('M j') }}
+                                            </div>
+                                            @if ($payment->reference_number)
+                                                <div class="small text-muted text-nowrap">Ref {{ $payment->reference_number }}</div>
+                                            @endif
+                                        @else
+                                            <div class="small text-muted mt-1">No proof yet</div>
+                                        @endif
+                                    @endif
                                     @if ((float) $order->discount_amount > 0 || (float) $order->points_discount > 0)
                                         <div class="small text-muted">after {{ $money((float) $order->discount_amount + (float) $order->points_discount) }} off</div>
                                     @endif

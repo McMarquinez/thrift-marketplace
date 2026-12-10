@@ -34,6 +34,9 @@ Route::group([
     Route::get('process-orders', 'ProcessOrdersController@index')->name('admin.process-orders');
     Route::post('process-orders/advance', 'ProcessOrdersController@advance')->name('admin.process-orders.advance');
     Route::crud('payment', 'PaymentCrudController');
+    Route::get('payment-settings', 'PaymentSettingsController@edit')->name('admin.payment-settings');
+    Route::post('payment-settings', 'PaymentSettingsController@update')->name('admin.payment-settings.update');
+    Route::get('payment/{id}/proof', 'PaymentSettingsController@proof')->name('admin.payment.proof');
     Route::crud('promotion', 'PromotionCrudController');
     Route::get('drop-subscriber/export', 'DropSubscriberCrudController@export')->name('admin.drop-subscriber.export');
     Route::crud('drop-subscriber', 'DropSubscriberCrudController');

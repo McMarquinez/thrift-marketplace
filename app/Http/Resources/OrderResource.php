@@ -18,6 +18,7 @@ class OrderResource extends JsonResource
             'order_number' => $this->order_number,
             'status' => $this->status,
             'payment_status' => $this->payment_status,
+            'payment_method' => $this->payment_method,
             'shipping_status' => $this->shipping_status,
             'delivery_method' => $this->delivery_method,
             'customer' => [
@@ -49,6 +50,7 @@ class OrderResource extends JsonResource
                 'amount' => (float) $latestPayment->amount,
                 'status' => $latestPayment->status,
                 'paid_at' => optional($latestPayment->paid_at)?->toISOString(),
+                'proof_submitted' => $latestPayment->proof_submitted_at !== null,
             ] : null,
             'created_at' => optional($this->created_at)?->toISOString(),
             'updated_at' => optional($this->updated_at)?->toISOString(),

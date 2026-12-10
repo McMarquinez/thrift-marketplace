@@ -29,4 +29,5 @@
 <x-backpack::menu-item title="Shipments" icon="la la-truck" :link="backpack_url('shipment')" />
 
 <li class="nav-title">Configuration</li>
+<x-backpack::menu-item title="Payment settings" icon="la la-qrcode" :link="backpack_url('payment-settings')" />
 <x-backpack::menu-item title="Settings" icon="la la-cog" :link="backpack_url('setting')" />

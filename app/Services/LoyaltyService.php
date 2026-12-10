@@ -107,7 +107,9 @@ class LoyaltyService
         if (in_array($order->status, self::VOID_STATUSES, true)
             || in_array($order->payment_status, self::VOID_PAYMENT_STATUSES, true)) {
             $this->voidOrder($order);
-        } elseif (in_array($order->status, self::EARNING_STATUSES, true)) {
+        } elseif (in_array($order->status, self::EARNING_STATUSES, true)
+            // Cash orders are confirmed before they're paid; they earn once the cash is collected.
+            && ! ($order->payment_method === Order::PAYMENT_COD && $order->payment_status !== 'paid')) {
             $this->earn($order);
         }
     }

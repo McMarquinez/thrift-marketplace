@@ -72,6 +72,8 @@ class CheckoutApiTest extends TestCase
 
     public function test_payment_confirmation_is_idempotent_for_stock_deduction(): void
     {
+        config(['services.payments.webhook_secret' => 'test-secret']);
+        $this->withHeader('X-Payment-Secret', 'test-secret');
         $product = $this->createPublishedProduct(3, 120);
 
         $orderResponse = $this->postJson('/api/orders', [
@@ -103,6 +105,37 @@ class CheckoutApiTest extends TestCase
 
         $product->refresh();
         $this->assertSame(1, (int) $product->stock_quantity);
+    }
+
+    public function test_orders_cannot_be_marked_paid_without_the_payment_secret(): void
+    {
+        $product = $this->createPublishedProduct(3, 120);
+        $orderNumber = $this->postJson('/api/orders', [
+            'customer_name' => 'Sneaky',
+            'customer_email' => 'sneaky@example.com',
+            'shipping_address' => 'Address 1',
+            'payment_method' => 'gcash',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertCreated()->json('data.order_number');
+
+        $paid = ['status' => 'paid', 'order_number' => $orderNumber];
+
+        // No secret configured: the routes are off.
+        $this->postJson("/api/orders/{$orderNumber}/payment", $paid)->assertUnauthorized();
+        $this->postJson('/api/payments/webhook', $paid)->assertUnauthorized();
+
+        // Secret configured: a missing or wrong one is still refused.
+        config(['services.payments.webhook_secret' => 'real-secret']);
+        $this->postJson("/api/orders/{$orderNumber}/payment", $paid)->assertUnauthorized();
+        $this->postJson('/api/payments/webhook', $paid, ['X-Payment-Secret' => 'guess'])->assertUnauthorized();
+
+        $this->assertSame(Order::STATUS_PENDING_PAYMENT, Order::query()->where('order_number', $orderNumber)->value('status'));
+        $this->assertSame(3, (int) $product->fresh()->stock_quantity);
+
+        // The right secret works.
+        $this->postJson('/api/payments/webhook', $paid, ['X-Payment-Secret' => 'real-secret'])
+            ->assertOk()
+            ->assertJsonPath('data.status', Order::STATUS_PAID);
     }
 
     public function test_order_tracking_requires_matching_email(): void

@@ -60,6 +60,16 @@ class PaymentCrudController extends CrudController
         CRUD::column('method');
         CRUD::column('amount')->type('number')->prefix('PHP ')->decimals(2);
         CRUD::column('status');
+        CRUD::addColumn([
+            'name' => 'proof',
+            'label' => 'GCash proof',
+            'type' => 'closure',
+            'function' => fn ($entry) => $entry->proof_path
+                ? '<a href="'.e(route('admin.payment.proof', $entry->id)).'" target="_blank" rel="noopener">View screenshot</a>'
+                    .'<div class="small text-muted">'.e(\App\Support\Store::money((float) $entry->proof_amount)).' · '.e($entry->proof_paid_on?->format('M j, Y')).'</div>'
+                : '—',
+            'escaped' => false,
+        ]);
         CRUD::column('paid_at')->type('datetime');
     }
 

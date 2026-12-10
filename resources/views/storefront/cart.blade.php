@@ -98,23 +98,24 @@
                         </div>
 
                         <h2 class="card-title">Payment</h2>
-                        <div class="pay-box">
-                            <div class="pay-details">
-                                <p class="pay-method">GCash</p>
-                                <p>Send to <strong>{{ $store['gcashNumber'] }}</strong></p>
-                                <p>Account name <strong>{{ $store['gcashAccountName'] }}</strong></p>
-                                <p class="muted small">You can pay now or right after placing your order. We confirm every payment by hand.</p>
-                            </div>
-                            @if(!empty($store['gcashQrUrl']))
-                                <img src="{{ $store['gcashQrUrl'] }}" alt="GCash QR code" class="pay-qr">
-                            @endif
-                        </div>
-                        <input id="checkoutPaymentMethod" name="payment_method" type="hidden" value="gcash">
-
-                        <label class="form-field" for="checkoutReference">
-                            <span>GCash reference number <small>(optional, if you've already paid)</small></span>
-                            <input id="checkoutReference" name="gcash_reference" type="text" maxlength="255" inputmode="numeric" placeholder="e.g. 1234 567 890123">
-                        </label>
+                        <fieldset class="option-group">
+                            <legend class="sr-only">Payment method</legend>
+                            <label id="payOptionCod" class="option-card">
+                                <input type="radio" name="payment_method" value="cod" checked>
+                                <span class="option-body">
+                                    <span class="option-title"><span id="payCodTitle">Cash on delivery</span></span>
+                                    <span id="payCodText" class="option-text">Pay in cash when we hand over your order.</span>
+                                </span>
+                            </label>
+                            <label class="option-card">
+                                <input type="radio" name="payment_method" value="gcash">
+                                <span class="option-body">
+                                    <span class="option-title"><span class="pay-method">GCash</span></span>
+                                    <span class="option-text">After placing your order, scan our QR code, pay, and upload a screenshot. We confirm every payment by hand.</span>
+                                </span>
+                            </label>
+                        </fieldset>
+                        <p id="payShippingNote" class="pay-note hidden">Shipped orders are paid by GCash before we send them. You'll get our QR code right after placing your order.</p>
                     </form>
                 </div>
 

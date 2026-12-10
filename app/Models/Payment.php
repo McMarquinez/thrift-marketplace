@@ -28,6 +28,10 @@ class Payment extends Model
         'status',
         'paid_at',
         'metadata',
+        'proof_path',
+        'proof_amount',
+        'proof_paid_on',
+        'proof_submitted_at',
     ];
 
     protected function casts(): array
@@ -36,6 +40,9 @@ class Payment extends Model
             'amount' => 'decimal:2',
             'paid_at' => 'datetime',
             'metadata' => 'array',
+            'proof_amount' => 'decimal:2',
+            'proof_paid_on' => 'date',
+            'proof_submitted_at' => 'datetime',
         ];
     }
 

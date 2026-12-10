@@ -24,6 +24,9 @@ class Order extends Model
     public const STATUS_CANCELLED = 'cancelled';
     public const STATUS_EXPIRED = 'expired';
 
+    public const PAYMENT_GCASH = 'gcash';
+    public const PAYMENT_COD = 'cod';
+
     protected $fillable = [
         'order_number',
         'customer_id',
@@ -39,6 +42,7 @@ class Order extends Model
         'points_earned',
         'total',
         'payment_status',
+        'payment_method',
         'shipping_status',
         'delivery_method',
         'customer_name',
@@ -110,6 +114,11 @@ class Order extends Model
     public function shipment(): HasOne
     {
         return $this->hasOne(Shipment::class);
+    }
+
+    public function isCashOnDelivery(): bool
+    {
+        return $this->payment_method === self::PAYMENT_COD;
     }
 
     public function scopePendingPayment(Builder $query): Builder
