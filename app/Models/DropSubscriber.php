@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 
 /**
  * Someone who asked to hear about new drops ("Notify me").
+ * Drop alerts are email only: no mobile numbers are collected or used.
  * Signing up again with the same email updates the entry and re-subscribes it.
  */
 class DropSubscriber extends Model
@@ -25,7 +26,6 @@ class DropSubscriber extends Model
 
     protected $fillable = [
         'email',
-        'phone',
         'user_id',
         'source',
         'product_id',

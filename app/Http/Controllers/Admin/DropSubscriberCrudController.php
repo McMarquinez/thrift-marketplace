@@ -34,7 +34,6 @@ class DropSubscriberCrudController extends CrudController
         CRUD::addButtonFromView('top', 'send_drop_alert', 'drop_alert_buttons', 'beginning');
 
         CRUD::column('email')->label('Email');
-        CRUD::column('phone')->label('Mobile')->default('');
         CRUD::addColumn([
             'name' => 'status',
             'label' => 'Status',
@@ -58,8 +57,8 @@ class DropSubscriberCrudController extends CrudController
     }
 
     /**
-     * Everyone still subscribed, as a CSV: for a Viber community, Messenger
-     * broadcast or another email tool.
+     * Everyone still subscribed, as a CSV (emails only), e.g. to move to
+     * another email tool.
      */
     public function export(): StreamedResponse
     {
@@ -67,12 +66,11 @@ class DropSubscriberCrudController extends CrudController
 
         return response()->streamDownload(function (): void {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Email', 'Mobile', 'Signed up from', 'Joined']);
+            fputcsv($out, ['Email', 'Signed up from', 'Joined']);
 
             DropSubscriber::query()->active()->orderBy('id')->lazyById()->each(function (DropSubscriber $subscriber) use ($out): void {
                 fputcsv($out, [
                     self::safeCell($subscriber->email),
-                    self::safeCell((string) $subscriber->phone),
                     $subscriber->sourceLabel(),
                     $subscriber->created_at?->format('Y-m-d H:i'),
                 ]);

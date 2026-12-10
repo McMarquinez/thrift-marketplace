@@ -31,7 +31,7 @@
                     <li><strong>Your orders:</strong> the name, email, mobile number and delivery address you enter at checkout, what you bought, the delivery method you chose and any notes you add.</li>
                     <li><strong>Your payments:</strong> the amount, date, GCash reference number and payment screenshot you give us so we can match your payment. Only our staff can see your screenshot. We never ask for and never see your GCash PIN, password or one-time codes.</li>
                     <li><strong>Messages:</strong> anything you send us through Contact Us.</li>
-                    <li><strong>Drop alerts:</strong> if you tap "Notify me", the email address and (if you choose) the mobile number you give us, and which item you were looking at.</li>
+                    <li><strong>Drop alerts:</strong> if you tap "Notify me", the email address you give us and which item you were looking at. We don't ask for your mobile number for drop alerts.</li>
                     <li><strong>Rewards points:</strong> the points you earn and spend, and the orders they came from.</li>
                     <li><strong>Technical data:</strong> cookies that keep you logged in and remember your cart, and basic server logs (such as your IP address and browser) that help us keep the site secure. We don't use advertising or tracking cookies.</li>
                 </ul>
@@ -46,8 +46,9 @@
                     <li>To keep the business records required by law, such as tax records.</li>
                 </ul>
                 <p>
-                    We only send you news about new drops if you sign up for drop alerts. Every alert email has an
-                    unsubscribe link, and if you gave a mobile number we'll only use it to add you to our Viber drop alerts.
+                    We only send you news about new drops if you sign up for drop alerts. Drop alerts come by email
+                    only, never by text or chat, and every alert has an unsubscribe link. We never use the mobile number
+                    from your orders for drop alerts or other marketing.
                 </p>
 
                 <h2>Who we share it with</h2>
