@@ -22,7 +22,11 @@
             <a href="{{ route('storefront.home') }}#shop">Shop</a>
             <a href="{{ route('storefront.home') }}#how-it-works">How it works</a>
             <a href="{{ route('storefront.home') }}#faq">FAQ</a>
-            <a href="{{ route('storefront.track') }}">Track order</a>
+            @auth
+                <a href="{{ route('storefront.my-orders') }}">My orders</a>
+            @else
+                <a href="{{ route('storefront.track') }}">Track order</a>
+            @endauth
             <a href="{{ route('storefront.contact') }}">Contact</a>
         </nav>
 
@@ -35,6 +39,11 @@
                         {{ number_format(auth()->user()->loyaltyBalance()) }} pts
                     </a>
                 @endif
+                {{-- The main nav is hidden on small screens, so My orders gets its own button there. --}}
+                <a class="btn btn-ghost btn-sm header-orders" href="{{ route('storefront.my-orders') }}" aria-label="My orders" title="My orders">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21V3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    <span class="header-orders-label">My orders</span>
+                </a>
                 <form method="POST" action="{{ route('logout') }}" class="inline-form">
                     @csrf
                     <button type="submit" class="btn btn-ghost btn-sm">Log out</button>

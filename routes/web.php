@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\StorefrontSessionController;
 use App\Http\Controllers\Auth\StorefrontUserRegistrationController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DropAlertController;
+use App\Http\Controllers\MyOrdersController;
 use App\Http\Controllers\OrderPaymentProofController;
 use App\Http\Controllers\ProductPageController;
 use App\Http\Controllers\StorefrontCheckoutController;
@@ -54,6 +55,9 @@ Route::middleware('auth')->group(function (): void {
             'transactions' => $user->loyaltyTransactions()->latest('id')->paginate(20),
         ]);
     })->name('storefront.rewards');
+
+    Route::get('/my-orders', [MyOrdersController::class, 'index'])
+        ->name('storefront.my-orders');
 
     Route::get('/order-confirmation', [OrderPaymentProofController::class, 'show'])
         ->name('storefront.confirmation');

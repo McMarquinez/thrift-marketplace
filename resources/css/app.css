@@ -3307,3 +3307,105 @@ textarea {
 .proof-summary .summary-lines {
     margin-top: 0.25rem;
 }
+
+/* ------------------------------------------------------------------ *
+ * My orders
+ * ------------------------------------------------------------------ */
+
+.my-orders {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    list-style: none;
+}
+
+.my-order-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem 1rem;
+}
+
+.my-order-number {
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.my-order-head .status-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.my-order-items {
+    margin: 0.75rem 0 0;
+    font-size: 0.925rem;
+    color: var(--ink-2);
+}
+
+.my-order-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+}
+
+.my-order-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.75rem;
+    margin: 0;
+}
+
+.my-order-meta dt {
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.my-order-meta dd {
+    margin: 0;
+    font-weight: 700;
+}
+
+.header-orders {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .header-orders {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+}
+
+/* Phones: icon only and tighter spacing, so the logo and cart still fit. */
+@media (max-width: 520px) {
+    .header-orders-label {
+        display: none;
+    }
+
+    .header-inner {
+        gap: 0.75rem;
+    }
+
+    .header-inner .brand {
+        min-width: 40px;
+        overflow: hidden;
+    }
+
+    .header-actions {
+        gap: 0.25rem;
+    }
+
+    .header-actions .btn-sm {
+        padding-inline: 0.5rem;
+    }
+}
