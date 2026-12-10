@@ -17,7 +17,8 @@ use Prologue\Alerts\Facades\Alert;
 
 /**
  * "Send drop alert": email every active subscriber that new finds are live,
- * and get ready-to-paste text for Viber, Messenger and Facebook groups.
+ * and get ready-to-paste text to post in your own Facebook or chat groups.
+ * Alerts go by email only; subscribers' mobile numbers are never collected.
  */
 class DropAlertController extends Controller
 {
@@ -36,7 +37,6 @@ class DropAlertController extends Controller
             'products' => $products,
             'preselected' => $products->take(6)->pluck('id')->all(),
             'subscriberCount' => DropSubscriber::query()->active()->count(),
-            'phoneCount' => DropSubscriber::query()->active()->whereNotNull('phone')->count(),
             'history' => DropAlert::query()->with('sender:id,name')->latest('id')->limit(10)->get(),
             'defaultSubject' => 'New drop is live on '.Store::name(),
             'mailReady' => ! in_array(config('mail.default'), ['log', 'array'], true),

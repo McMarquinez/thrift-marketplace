@@ -26,14 +26,13 @@ class DropAlertsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('message', 'You\'re on the list. We\'ll tell you when the next drop is live.');
 
-        $this->postJson('/drop-alerts', ['email' => 'nina@example.com', 'phone' => '0917 123 4567'])
+        $this->postJson('/drop-alerts', ['email' => 'nina@example.com'])
             ->assertOk()
             ->assertJsonPath('message', 'You\'re already on the list. We\'ll tell you when the next drop is live.');
 
         $this->assertSame(1, DropSubscriber::query()->count());
         $subscriber = DropSubscriber::query()->first();
         $this->assertSame('nina@example.com', $subscriber->email);
-        $this->assertSame('0917 123 4567', $subscriber->phone);
         $this->assertSame('sold', $subscriber->source); // where they first signed up
         $this->assertSame($product->id, $subscriber->product_id);
         $this->assertSame(48, strlen($subscriber->token));
@@ -42,10 +41,23 @@ class DropAlertsTest extends TestCase
     public function test_sign_up_rejects_bad_input_and_ignores_bots(): void
     {
         $this->postJson('/drop-alerts', ['email' => 'not-an-email'])->assertUnprocessable()->assertJsonValidationErrors('email');
-        $this->postJson('/drop-alerts', ['email' => 'a@example.com', 'phone' => 'call me'])->assertJsonValidationErrors('phone');
 
         $this->postJson('/drop-alerts', ['email' => 'bot@example.com', 'website' => 'http://spam.test'])->assertOk();
         $this->assertDatabaseMissing('drop_subscribers', ['email' => 'bot@example.com']);
+    }
+
+    public function test_drop_alerts_never_take_a_mobile_number(): void
+    {
+        // Even if a phone number is sent, it is ignored and never stored.
+        $this->postJson('/drop-alerts', ['email' => 'nina@example.com', 'phone' => '09171234567'])->assertOk();
+
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('drop_subscribers', 'phone'));
+        $this->assertArrayNotHasKey('phone', DropSubscriber::query()->first()->getAttributes());
+
+        // No form asks for one.
+        $this->get('/')->assertDontSee('name="phone"', false)->assertDontSee('Viber');
+        $sold = $this->makeProduct(['stock_quantity' => 0]);
+        $this->get('/p/'.$sold->slug)->assertDontSee('name="phone"', false);
     }
 
     public function test_the_form_works_without_javascript(): void
@@ -188,7 +200,7 @@ class DropAlertsTest extends TestCase
     public function test_admin_can_list_and_export_subscribers(): void
     {
         $admin = User::factory()->admin()->create();
-        DropSubscriber::subscribe('nina@example.com', ['phone' => '09171234567']);
+        DropSubscriber::subscribe('nina@example.com');
         DropSubscriber::subscribe('=cmd@example.com');
         [$gone] = DropSubscriber::subscribe('gone@example.com');
         $gone->unsubscribe();
@@ -204,7 +216,8 @@ class DropAlertsTest extends TestCase
             ->assertOk()
             ->streamedContent();
 
-        $this->assertStringContainsString('nina@example.com,09171234567', $csv);
+        $this->assertStringStartsWith('Email,"Signed up from",Joined', $csv);
+        $this->assertStringContainsString('nina@example.com,"Home page"', $csv);
         $this->assertStringContainsString("'=cmd@example.com", $csv); // can't run as a spreadsheet formula
         $this->assertStringNotContainsString('gone@example.com', $csv);
     }

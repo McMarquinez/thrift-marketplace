@@ -84,7 +84,7 @@
                     <span class="da-stat-num">{{ $subscriberCount }}</span>
                     <span>{{ $subscriberCount === 1 ? 'person' : 'people' }} waiting for the next drop</span>
                 </div>
-                <p class="text-muted small mb-0 mt-2">{{ $phoneCount }} also left a mobile number for Viber. <a href="{{ backpack_url('drop-subscriber/export') }}">Download the list</a>.</p>
+                <p class="text-muted small mb-0 mt-2">Drop alerts go by email only. <a href="{{ backpack_url('drop-subscriber/export') }}">Download the list</a>.</p>
                 @unless ($mailReady)
                     <div class="alert alert-warning mt-3 mb-0 small">
                         <strong>Email isn't set up yet.</strong> Alerts are only written to the log file until you add an email service
@@ -97,7 +97,7 @@
         <div class="card mb-3">
             <div class="card-body">
                 <label class="form-label" for="daSocial">Post it in your groups too</label>
-                <p class="text-muted small">Ready to paste into Viber, Messenger or the subdivision Facebook group. Updates as you tick items.</p>
+                <p class="text-muted small">Ready to paste into your own posts, like the subdivision Facebook group. Updates as you tick items.</p>
                 <textarea id="daSocial" class="form-control" rows="9" readonly></textarea>
                 <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="daCopy"><i class="la la-copy me-1"></i> Copy text</button>
             </div>

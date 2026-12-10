@@ -25,17 +25,14 @@ class DropAlertController extends Controller
 
         $data = $request->validate([
             'email' => ['required', 'email:rfc', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+\-\s()]{7,}$/'],
             'source' => ['nullable', Rule::in(array_keys(DropSubscriber::SOURCES))],
             'product_id' => ['nullable', 'integer', Rule::exists(Product::class, 'id')],
         ], [
             'email.required' => 'Enter your email so we can tell you about the next drop.',
             'email.email' => 'That email doesn\'t look right.',
-            'phone.regex' => 'That mobile number doesn\'t look right.',
         ]);
 
         [, $already] = DropSubscriber::subscribe($data['email'], [
-            'phone' => $data['phone'] ?? null,
             'source' => $data['source'] ?? null,
             'product_id' => $data['product_id'] ?? null,
             'user_id' => $request->user()?->id,

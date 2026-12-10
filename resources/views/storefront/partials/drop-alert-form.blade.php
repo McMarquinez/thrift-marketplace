@@ -22,13 +22,6 @@
             <input id="{{ $formId }}Email" type="email" name="email" required maxlength="255" autocomplete="email"
                    placeholder="Your email" value="{{ old('email', auth()->user()?->email) }}">
         </label>
-        @unless ($compact)
-            <label class="drop-field" for="{{ $formId }}Phone">
-                <span class="sr-only">Mobile number (optional)</span>
-                <input id="{{ $formId }}Phone" type="tel" name="phone" maxlength="40" autocomplete="tel" inputmode="tel"
-                       placeholder="Mobile for Viber (optional)" value="{{ old('phone') }}">
-            </label>
-        @endunless
         <button type="submit" class="btn btn-primary">Notify me</button>
     </div>
     <p class="drop-form-status" role="status" aria-live="polite">
@@ -36,8 +29,8 @@
             {{ session('drop_alert_status') }}
         @endif
     </p>
-    @if ($errors->has('email') || $errors->has('phone'))
-        <p class="drop-form-error">{{ $errors->first('email') ?: $errors->first('phone') }}</p>
-    @endif
-    <p class="drop-form-fine">One message per drop, nothing else. Unsubscribe anytime. See our <a href="{{ route('storefront.privacy') }}">Privacy Policy</a>.</p>
+    @error('email')
+        <p class="drop-form-error">{{ $message }}</p>
+    @enderror
+    <p class="drop-form-fine">One email per drop, nothing else. Unsubscribe anytime. See our <a href="{{ route('storefront.privacy') }}">Privacy Policy</a>.</p>
 </form>

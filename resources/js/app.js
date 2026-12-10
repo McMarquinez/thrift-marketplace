@@ -398,7 +398,7 @@ const dropAlertFormMarkup = (source, productId) => {
                 <button type="submit" class="btn btn-primary">Notify me</button>
             </div>
             <p class="drop-form-status" role="status" aria-live="polite"></p>
-            <p class="drop-form-fine">One message per drop. Unsubscribe anytime.</p>
+            <p class="drop-form-fine">One email per drop. Unsubscribe anytime.</p>
         </form>`;
 };
 
