@@ -680,7 +680,9 @@ if (storefrontApp) {
     };
 
     /* Product quick view */
-    const dialogMarkup = (product) => {
+    // While the full product is loading, parts the summary lacks (gallery thumbs,
+    // description) show as shimmer placeholders so the layout doesn't jump.
+    const dialogMarkup = (product, { loading = false } = {}) => {
         const images = (product.images?.length ? product.images : (product.primary_image ? [product.primary_image] : []))
             .slice()
             .sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)))
@@ -698,7 +700,7 @@ if (storefrontApp) {
             </button>
             <div class="dialog-grid">
                 <div class="dialog-gallery">
-                    <div class="dialog-main ${availabilityOf(product) === 'sold' ? 'is-sold' : ''}">
+                    <div class="dialog-main ${availabilityOf(product) === 'sold' ? 'is-sold' : ''} ${main ? 'is-loading' : ''}">
                         ${main ? `<img id="dialogMainImage" src="${escapeHtml(main)}" alt="${escapeHtml(product.name)}">` : placeholderMarkup(product.name)}
                         ${percent > 0 && availabilityOf(product) !== 'sold' ? `<span class="badge-save badge-lg">Save ${percent}%</span>` : ''}
                         ${statusBadge(availabilityOf(product))}
@@ -706,7 +708,8 @@ if (storefrontApp) {
                     ${images.length > 1 ? `<div class="dialog-thumbs">${images.map((photo, i) => `
                         <button type="button" class="thumb ${i === 0 ? 'active' : ''}" data-thumb="${escapeHtml(photo.medium)}" aria-label="Show image ${i + 1}">
                             <img src="${escapeHtml(photo.card)}" alt="" loading="lazy">
-                        </button>`).join('')}</div>` : ''}
+                        </button>`).join('')}</div>`
+                        : loading ? `<div class="dialog-thumbs" aria-hidden="true">${'<span class="thumb skeleton-block"></span>'.repeat(3)}</div>` : ''}
                 </div>
                 <div class="dialog-info">
                     <p class="product-brand">${escapeHtml([product.brand?.name, product.category?.name].filter(Boolean).join(' · '))}</p>
@@ -719,7 +722,9 @@ if (storefrontApp) {
                     </dl>
                     ${product.description || product.short_description
                         ? `<div class="dialog-desc">${escapeHtml(product.description || product.short_description).replace(/\n/g, '<br>')}</div>`
-                        : ''}
+                        : loading ? `<div class="dialog-desc dialog-desc-skeleton" aria-hidden="true">
+                            <span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-line-md"></span>
+                        </div>` : ''}
                     ${statusNote(availabilityOf(product))}
                     ${availabilityOf(product) === 'available'
                         ? `<button type="button" class="btn btn-primary btn-lg btn-block" data-add-to-cart="${product.id}">Add to cart</button>`
@@ -730,23 +735,52 @@ if (storefrontApp) {
             </div>`;
     };
 
+    // Fade the main photo in once it has decoded; shimmer behind it until then.
+    // A cached image is already complete, so it shows at once with no flash.
+    const revealMainImage = () => {
+        const img = document.getElementById('dialogMainImage');
+        const frame = img?.closest('.dialog-main');
+        if (!img || !frame) return;
+        const done = () => frame.classList.remove('is-loading');
+        if (img.complete) {
+            done();
+            return;
+        }
+        frame.classList.add('is-loading');
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+    };
+
+    const renderDialog = (product, options) => {
+        refs.dialogBody.innerHTML = dialogMarkup(product, options);
+        refs.dialogBody.setAttribute('aria-busy', options?.loading ? 'true' : 'false');
+        revealMainImage();
+        startGalleryAutoplay(refs.dialogBody);
+    };
+
+    let dialogRequest = 0;
     const openProduct = async (productId) => {
         const summary = state.known.get(Number(productId));
         if (!summary || !refs.dialog) return;
-        refs.dialogBody.innerHTML = dialogMarkup(summary);
+        const current = ++dialogRequest;
+        renderDialog(summary, { loading: true });
         if (typeof refs.dialog.showModal === 'function') refs.dialog.showModal();
 
+        let full = null;
         try {
             const response = await fetch(`/api/products/${encodeURIComponent(summary.slug)}`, { headers: { Accept: 'application/json' } });
-            if (!response.ok) return;
-            const json = await response.json();
-            if (json.data) {
-                remember([json.data]);
-                if (refs.dialog.open) refs.dialogBody.innerHTML = dialogMarkup(json.data);
-            }
+            if (response.ok) full = (await response.json()).data || null;
         } catch {
             /* keep summary view */
         }
+        if (current !== dialogRequest || !refs.dialog.open) return;
+        if (full) remember([full]);
+        const hadThumbs = Boolean(refs.dialogBody.querySelector('.dialog-thumbs .skeleton-block'));
+        const hadDesc = Boolean(refs.dialogBody.querySelector('.dialog-desc-skeleton'));
+        renderDialog(full || summary);
+        // Content that replaced a placeholder eases in rather than popping.
+        if (hadThumbs) refs.dialogBody.querySelector('.dialog-thumbs')?.classList.add('is-arriving');
+        if (hadDesc) refs.dialogBody.querySelector('.dialog-desc')?.classList.add('is-arriving');
     };
 
     refs.dialog?.addEventListener('click', (event) => {
@@ -756,8 +790,7 @@ if (storefrontApp) {
         }
         const thumb = event.target.closest('[data-thumb]');
         if (thumb) {
-            const main = document.getElementById('dialogMainImage');
-            if (main) main.src = thumb.getAttribute('data-thumb');
+            swapGalleryPhoto(document.getElementById('dialogMainImage'), thumb.getAttribute('data-thumb'));
             refs.dialogBody.querySelectorAll('.thumb').forEach((t) => t.classList.toggle('active', t === thumb));
         }
     });
@@ -832,6 +865,66 @@ if (storefrontApp) {
  * Product page (/p/{slug})
  * ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ *
+ * Gallery auto-advance (quick view + product page)
+ *
+ * The active thumbnail's progress bar is the timer: when its CSS animation
+ * ends, the next photo is shown. So hover/focus pausing (CSS), hidden tabs
+ * (browsers stop animations) and reduced motion (no animation at all, so it
+ * never advances) need no extra JS. Picking a photo yourself stops it.
+ * ------------------------------------------------------------------ */
+
+// Swap the main photo with a crossfade: load and decode the next photo first,
+// then lay a copy of the current one on top and fade that copy out. No blank
+// frame, no pop-in, and a sold item's dimmed styling applies throughout.
+function swapGalleryPhoto(img, src) {
+    if (!img || !src || img.getAttribute('src') === src) return;
+    const token = String(Math.random());
+    img.dataset.swap = token;
+    const next = new Image();
+    next.src = src;
+    (next.decode ? next.decode() : Promise.resolve()).catch(() => {}).then(() => {
+        if (img.dataset.swap !== token || !img.isConnected) return; // a newer pick won
+        const ghost = img.cloneNode();
+        ghost.removeAttribute('id');
+        ghost.alt = '';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.classList.add('dialog-main-ghost');
+        img.after(ghost); // before the badges, so they stay on top
+        img.src = src;
+        const fade = ghost.animate?.([{ opacity: 0 }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+        if (fade && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            fade.finished.then(() => ghost.remove(), () => ghost.remove());
+        } else {
+            fade?.cancel();
+            ghost.remove();
+        }
+    });
+}
+
+function startGalleryAutoplay(root) {
+    const strip = root?.querySelector('.dialog-thumbs');
+    if (!strip || strip.querySelectorAll('.thumb[data-thumb]').length < 2) return;
+    strip.classList.add('is-autoplay');
+}
+
+document.addEventListener('animationend', (event) => {
+    if (event.animationName !== 'thumb-progress') return;
+    const thumb = event.target.closest('.thumb[data-thumb]');
+    const strip = thumb?.closest('.dialog-thumbs.is-autoplay');
+    if (!strip || !thumb.classList.contains('active')) return;
+    const thumbs = [...strip.querySelectorAll('.thumb[data-thumb]')];
+    const next = thumbs[(thumbs.indexOf(thumb) + 1) % thumbs.length];
+    next.click();
+    // Keep the new thumb visible in a long strip without scrolling the page.
+    strip.scrollTo({ left: next.offsetLeft - (strip.clientWidth - next.offsetWidth) / 2, behavior: 'smooth' });
+});
+
+document.addEventListener('click', (event) => {
+    if (!event.isTrusted) return;
+    event.target.closest('.thumb[data-thumb]')?.closest('.dialog-thumbs')?.classList.remove('is-autoplay');
+});
+
 const productPage = document.getElementById('productPage');
 
 if (productPage) {
@@ -857,11 +950,12 @@ if (productPage) {
         }
         const thumb = event.target.closest('[data-thumb]');
         if (thumb) {
-            const main = document.getElementById('pdMainImage');
-            if (main) main.src = thumb.getAttribute('data-thumb');
+            swapGalleryPhoto(document.getElementById('pdMainImage'), thumb.getAttribute('data-thumb'));
             productPage.querySelectorAll('.thumb').forEach((t) => t.classList.toggle('active', t === thumb));
         }
     });
+
+    startGalleryAutoplay(productPage);
 }
 
 const cartPage = document.getElementById('cartPage');

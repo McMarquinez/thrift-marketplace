@@ -1438,6 +1438,13 @@ textarea {
     object-fit: cover;
 }
 
+/* The outgoing photo during a crossfade (see swapGalleryPhoto in app.js). */
+.dialog-main-ghost {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
 .dialog-thumbs {
     display: flex;
     gap: 0.5rem;
@@ -1464,6 +1471,44 @@ textarea {
 
 .thumb.active {
     border-color: var(--primary);
+}
+
+/* Auto-advance: a bar fills along the active thumb's bottom edge; when it
+   finishes, the next photo shows (app.js listens for its animationend).
+   Hovering the thumbnails or focusing the gallery holds it. (Not hovering the
+   big photo: the quick view opens under the cursor, which would stall it.) */
+
+.dialog-thumbs.is-autoplay .thumb {
+    position: relative;
+}
+
+.dialog-thumbs.is-autoplay .thumb.active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--primary);
+    transform-origin: left center;
+    animation: thumb-progress 4.5s linear both;
+}
+
+.dialog-thumbs.is-autoplay:hover .thumb.active::after,
+.dialog-gallery:focus-within .dialog-thumbs.is-autoplay .thumb.active::after {
+    animation-play-state: paused;
+}
+
+/* No animation means no auto-advance; hide the then-static bar too. */
+@media (prefers-reduced-motion: reduce) {
+    .dialog-thumbs.is-autoplay .thumb.active::after {
+        content: none;
+    }
+}
+
+@keyframes thumb-progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
 }
 
 .dialog-info {
@@ -1515,6 +1560,51 @@ textarea {
 
 .dialog-info > .btn {
     margin-top: auto;
+}
+
+/* Loading: the photo frame shimmers until the image decodes, then the photo
+   fades up; placeholders hold the space for thumbs and description, and the
+   real content eases in when it replaces them. */
+
+.dialog-main img {
+    transition: opacity 0.35s ease;
+}
+
+.product-dialog .dialog-main.is-loading {
+    background: linear-gradient(90deg, #eceeec 0%, #f6f7f6 50%, #eceeec 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.3s infinite linear;
+}
+
+.product-dialog .dialog-main.is-loading img {
+    opacity: 0;
+}
+
+.dialog-thumbs .skeleton-block {
+    flex: 0 0 64px;
+    height: 64px;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #e6e9e7 0%, #f3f5f4 50%, #e6e9e7 100%);
+    background-size: 200% 100%;
+    cursor: default;
+}
+
+.dialog-desc-skeleton {
+    overflow: hidden;
+}
+
+.dialog-desc-skeleton .skeleton-line {
+    height: 10px;
+    margin-top: 0.6rem;
+}
+
+.dialog-thumbs.is-arriving,
+.dialog-desc.is-arriving {
+    animation: dialog-arrive 0.3s ease both;
+}
+
+@keyframes dialog-arrive {
+    from { opacity: 0; }
 }
 
 @media (max-width: 720px) {
