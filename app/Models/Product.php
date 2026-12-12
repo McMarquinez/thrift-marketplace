@@ -38,6 +38,7 @@ class Product extends Model
         'slug',
         'description',
         'short_description',
+        'details',
         'price',
         'compare_at_price',
         'cost_price',
@@ -55,7 +56,98 @@ class Product extends Model
             'compare_at_price' => 'decimal:2',
             'cost_price' => 'decimal:2',
             'stock_quantity' => 'integer',
+            'details' => 'array',
         ];
+    }
+
+    /**
+     * Quick-add detail names in the product form, with common values to tap.
+     * Any other name can be typed; values are free text too.
+     */
+    public const DETAIL_PRESETS = [
+        'Color' => ['Black', 'White', 'Gray', 'Beige', 'Brown', 'Red', 'Pink', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Gold', 'Silver', 'Clear', 'Multicolor'],
+        'Size' => ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free size'],
+        'Shade' => [],
+        'Volume' => ['5 ml', '10 ml', '15 ml', '30 ml', '50 ml', '100 ml', '200 ml'],
+        'Weight' => [],
+        'Scent' => ['Unscented', 'Floral', 'Fruity', 'Fresh', 'Woody', 'Vanilla'],
+        'Skin type' => ['All skin types', 'Dry', 'Oily', 'Combination', 'Sensitive'],
+        'Material' => ['Cotton', 'Polyester', 'Leather', 'Plastic', 'Glass', 'Metal', 'Wood', 'Ceramic', 'Silicone'],
+        'Model' => [],
+        'Age range' => ['0-6 months', '6-12 months', '1-3 years', '3+ years'],
+        'Expiry' => [],
+        'Includes' => ['Box', 'Charger', 'Cable', 'Case', 'Manual'],
+    ];
+
+    /**
+     * Details as clean {name, value} pairs, blanks dropped, in the order given.
+     *
+     * @return list<array{name: string, value: string}>
+     */
+    public function detailsList(): array
+    {
+        return self::normalizeDetails($this->details);
+    }
+
+    /**
+     * @return list<array{name: string, value: string}>
+     */
+    public static function normalizeDetails(mixed $details): array
+    {
+        if (! is_array($details)) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($details as $detail) {
+            if (! is_array($detail)) {
+                continue;
+            }
+            $name = trim(preg_replace('/\s+/u', ' ', (string) ($detail['name'] ?? '')));
+            $value = trim(preg_replace('/\s+/u', ' ', (string) ($detail['value'] ?? '')));
+            if ($name === '' || $value === '') {
+                continue;
+            }
+            $clean[] = ['name' => mb_substr($name, 0, 60), 'value' => mb_substr($value, 0, 255)];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * "Color: Red; Size: M" (the spreadsheet form).
+     */
+    public static function detailsToText(mixed $details): string
+    {
+        return implode('; ', array_map(fn ($d) => $d['name'].': '.$d['value'], self::normalizeDetails($details)));
+    }
+
+    /**
+     * Reads "Color: Red; Size: M" (also one per line) back into pairs.
+     * A part with no colon has no name, so it is skipped.
+     *
+     * @return list<array{name: string, value: string}>
+     */
+    public static function detailsFromText(string $text): array
+    {
+        $pairs = [];
+        foreach (preg_split('/[;\r\n]+/', $text) as $part) {
+            if (! str_contains($part, ':')) {
+                continue;
+            }
+            [$name, $value] = explode(':', $part, 2);
+            $pairs[] = ['name' => $name, 'value' => $value];
+        }
+
+        return self::normalizeDetails($pairs);
+    }
+
+    /**
+     * Safe HTML for the description (falls back to the short description).
+     */
+    public function descriptionHtml(): string
+    {
+        return \App\Support\RichText::toHtml($this->description ?: $this->short_description);
     }
 
     /**

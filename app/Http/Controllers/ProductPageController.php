@@ -53,7 +53,7 @@ class ProductPageController extends Controller
                 default => $product->conditionLabel().'.',
             },
             'Free delivery nearby.',
-            Str::limit(trim(strip_tags((string) ($product->short_description ?: $product->description))), 140),
+            Str::limit(\App\Support\RichText::toPlain($product->short_description ?: $product->description), 140),
         ]);
 
         $shareUrl = route('storefront.product', $product);
@@ -82,7 +82,7 @@ class ProductPageController extends Controller
                 'name' => $product->name,
                 'sku' => $product->sku,
                 'image' => $images->map(fn ($src) => url($src))->all() ?: null,
-                'description' => Str::limit(strip_tags((string) ($product->description ?: $product->short_description)), 500) ?: null,
+                'description' => Str::limit(\App\Support\RichText::toPlain($product->description ?: $product->short_description), 500) ?: null,
                 'brand' => $product->brand ? ['@type' => 'Brand', 'name' => $product->brand->name] : null,
                 'offers' => [
                     '@type' => 'Offer',

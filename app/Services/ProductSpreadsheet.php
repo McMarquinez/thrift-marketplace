@@ -37,7 +37,8 @@ class ProductSpreadsheet
         'cost_price' => 'What it cost us (optional, never shown to buyers).',
         'stock' => 'Units in stock.',
         'short_description' => 'One or two lines (optional).',
-        'description' => 'Full description (optional).',
+        'description' => 'Full description (optional). Basic HTML like <b> and <ul> is kept.',
+        'details' => 'Item details (optional), like: Color: Red; Size: M',
     ];
 
     /**
@@ -94,6 +95,7 @@ class ProductSpreadsheet
                 (string) $product->stock_quantity,
                 $product->short_description,
                 $product->description,
+                Product::detailsToText($product->details),
             ]));
         });
     }
@@ -107,8 +109,8 @@ class ProductSpreadsheet
 
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, array_keys(self::COLUMNS));
-        fputcsv($out, ['TS-000101', 'Vitamin C serum 30ml', '', $category, '', 'new', 'draft', '350', '1290', '0', '1', 'Sealed, from a brand review box.', '']);
-        fputcsv($out, ['TS-000102', 'Wireless earbuds', '', $category, '', 'like_new', 'draft', '899', '2499', '', '1', 'Opened for photos only.', 'Complete with case and cable.']);
+        fputcsv($out, ['TS-000101', 'Vitamin C serum 30ml', '', $category, '', 'new', 'draft', '350', '1290', '0', '1', 'Sealed, from a brand review box.', '', 'Volume: 30 ml']);
+        fputcsv($out, ['TS-000102', 'Wireless earbuds', '', $category, '', 'like_new', 'draft', '899', '2499', '', '1', 'Opened for photos only.', 'Complete with case and cable.', 'Color: White; Includes: Case, Cable']);
     }
 
     // ------------------------------------------------------------------
@@ -240,9 +242,20 @@ class ProductSpreadsheet
                 $attributes['name'] = $given['name'];
             }
 
-            foreach (['short_description', 'description'] as $text) {
-                if (isset($given[$text])) {
-                    $attributes[$text] = $given[$text];
+            if (isset($given['short_description'])) {
+                $attributes['short_description'] = $given['short_description'];
+            }
+            if (isset($given['description'])) {
+                $attributes['description'] = \App\Support\RichText::clean($given['description']) ?: null;
+            }
+
+            // Kept as "Name: value; ..." text until apply(), so it compares and previews simply.
+            if (isset($given['details'])) {
+                $details = Product::detailsFromText($given['details']);
+                if ($details === []) {
+                    $row['errors'][] = "Details \"{$given['details']}\" should look like: Color: Red; Size: M";
+                } else {
+                    $attributes['details'] = Product::detailsToText($details);
                 }
             }
 
@@ -354,7 +367,9 @@ class ProductSpreadsheet
             } else {
                 // Only what actually differs.
                 foreach ($attributes as $field => $value) {
-                    $old = $product->getAttributes()[$field] ?? null;
+                    $old = $field === 'details'
+                        ? Product::detailsToText($product->details)
+                        : $product->getAttributes()[$field] ?? null;
                     $same = in_array($field, ['price', 'compare_at_price', 'cost_price'], true)
                         ? ($old !== null && (float) $old === (float) $value)
                         : (string) $old === (string) $value;
@@ -425,6 +440,9 @@ class ProductSpreadsheet
                 }
 
                 $attributes = $row['attributes'];
+                if (isset($attributes['details'])) {
+                    $attributes['details'] = Product::detailsFromText($attributes['details']);
+                }
                 if ($row['category'] !== null) {
                     $attributes['category_id'] = $categoryIds[mb_strtolower($row['category'])];
                 }
@@ -532,6 +550,7 @@ class ProductSpreadsheet
             $before = match ($field) {
                 'category_id' => $product?->category?->name,
                 'brand_id' => $product?->brand?->name,
+                'details' => $product ? (Product::detailsToText($product->details) ?: null) : null,
                 default => $product?->getAttributes()[$field] ?? null,
             };
             $after = match ($field) {
