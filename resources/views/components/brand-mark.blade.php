@@ -1,4 +1,4 @@
-{{-- Findora mark: a magnifying glass with a sparkle in the lens ("find a gem").
+{{-- Findibs mark: a magnifying glass with a sparkle in the lens ("find a gem").
      Colours come from --mark-bg / --mark-fg / --mark-spark so the same mark works on light and dark surfaces. --}}
 <svg {{ $attributes->merge(['class' => 'brand-mark-svg']) }} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
     <rect width="48" height="48" rx="13" style="fill:var(--mark-bg,#0f5c47)"/>

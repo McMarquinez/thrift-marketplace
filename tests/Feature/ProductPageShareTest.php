@@ -69,7 +69,7 @@ class ProductPageShareTest extends TestCase
 
         $this->get('/p/no-photo')
             ->assertOk()
-            ->assertSee('<meta property="og:image" content="http://localhost/brand/findora-avatar.png">', false)
+            ->assertSee('<meta property="og:image" content="http://localhost/brand/findibs-avatar.png">', false)
             ->assertSee('<meta name="twitter:card" content="summary">', false);
     }
 
@@ -98,8 +98,8 @@ class ProductPageShareTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('<meta property="og:site_name" content="Findora">', false)
-            ->assertSee('<meta property="og:image" content="http://localhost/brand/findora-avatar.png">', false);
+            ->assertSee('<meta property="og:site_name" content="Findibs">', false)
+            ->assertSee('<meta property="og:image" content="http://localhost/brand/findibs-avatar.png">', false);
     }
 
     private function addPhoto(Product $product, int $w, int $h, bool $primary = true): ProductImage

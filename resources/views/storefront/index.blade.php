@@ -19,10 +19,10 @@
             <div class="container hero-grid">
                 <div class="hero-copy">
                     <p class="eyebrow">This week's drop</p>
-                    <h1 class="hero-title">Real brands. <span class="text-accent">Unreal prices.</span></h1>
+                    <h1 class="hero-title">Find it. <span class="text-accent">Call dibs.</span></h1>
                     <p class="hero-lead">
-                        Authentic, brand-new finds at a fraction of retail. Most are one of one —
-                        so when they're gone, they're gone.
+                        Steals way under the usual price — review pieces, local finds and gently tried gems.
+                        Every listing tells you exactly what you're getting, and new drops land every week.
                     </p>
                     <div class="hero-actions">
                         <a class="btn btn-primary btn-lg" href="#shop">Shop the drop</a>
@@ -31,7 +31,7 @@
                     <ul class="hero-points">
                         <li>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            Authentic, straight from the brand
+                            Honest condition on every item
                         </li>
                         <li>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg>
@@ -39,7 +39,7 @@
                         </li>
                         <li>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                            Every flaw disclosed
+                            Limited stock — first dibs wins
                         </li>
                     </ul>
                 </div>
@@ -63,14 +63,14 @@
                     <span class="value-icon" aria-hidden="true">₱</span>
                     <div>
                         <p class="value-title">Way under retail</p>
-                        <p class="value-text">The real store price sits right next to ours. Do the math.</p>
+                        <p class="value-text">The usual price sits right next to ours. Do the math.</p>
                     </div>
                 </div>
                 <div class="value-item">
                     <span class="value-icon" aria-hidden="true">✓</span>
                     <div>
-                        <p class="value-title">100% legit</p>
-                        <p class="value-text">Straight from the brands. No fakes, no repacks.</p>
+                        <p class="value-title">No surprises</p>
+                        <p class="value-text">Sealed, opened or tried once — we say which, with photos of the real item.</p>
                     </div>
                 </div>
                 <div class="value-item">
@@ -158,7 +158,7 @@
                     <li class="step">
                         <span class="step-num">1</span>
                         <h3>Spot your steal</h3>
-                        <p>Most items are one of one. If you like it, cart it before someone else does.</p>
+                        <p>Stock is limited. If you like it, cart it before someone else does.</p>
                     </li>
                     <li class="step">
                         <span class="step-num">2</span>
@@ -184,11 +184,11 @@
                 <div class="faq-list">
                     <details class="faq-item" open>
                         <summary>Why are the prices this low?</summary>
-                        <p>Our stock comes through brand and creator partnerships — single units that never hit a store shelf. No mall, no warehouse, no markup. So the price stays low, and the find is yours.</p>
+                        <p>Most of our finds come from product reviews and small local sellers — single pieces, no mall, no warehouse, no markup. So the price stays low, and the find is yours. Keeping it to yourself is allowed.</p>
                     </details>
                     <details class="faq-item">
-                        <summary>Are they brand-new? Are they legit?</summary>
-                        <p>100% authentic, straight from the brands. Most are sealed; a few were opened once to check or film. Every listing has an honest condition note, like "Sealed" or "Tried once", so you know exactly what you're getting.</p>
+                        <summary>Is everything brand-new?</summary>
+                        <p>Not always, and we'll never pretend it is. Some items are sealed, some were opened or tried once for a review, and some come from local sellers with no big brand behind them. Every listing has an honest condition note, like "Sealed" or "Tried once", plus photos of the actual item, so you know exactly what you're getting.</p>
                     </details>
                     <details class="faq-item">
                         <summary>Where do you deliver for free?</summary>

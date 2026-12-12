@@ -7,10 +7,10 @@
 <div class="storefront-shell auth-shell">
     <div class="auth-layout">
         <aside class="auth-brand-panel" aria-label="Account perks">
-            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><span>{{ $store['name'] }}</span></a>
+            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><x-wordmark /></a>
             <p class="auth-kicker">GET STARTED</p>
             <h2>Create your account in less than a minute.</h2>
-            <p>Join {{ $store['name'] }} to score authentic finds way under retail — and hear about every drop first.</p>
+            <p>Join {{ $store['name'] }} to call dibs on steals way under the usual price — and hear about every drop before anyone else.</p>
             <ul class="auth-benefits">
                 <li>Quick checkout with saved profile</li>
                 <li>Order tracking with your account email</li>

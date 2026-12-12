@@ -4,10 +4,10 @@
 @php
     // Link-preview tags (Messenger, Facebook, Viber, X…). Pages can override any of these.
     $metaTitle = $metaTitle ?? ($store['name'].' — '.$store['tagline']);
-    $metaDescription = $metaDescription ?? ($store['tagline'].' Authentic, brand-new finds way under retail — one of one, gone fast. Free delivery nearby.');
+    $metaDescription = $metaDescription ?? ($store['tagline'].' Steals way under the usual price, each with an honest condition note. Call dibs before someone else does. Free delivery nearby.');
     $metaUrl = $metaUrl ?? url()->current();
     $metaType = $metaType ?? 'website';
-    $metaImage = $metaImage ?? url('brand/findora-avatar.png');
+    $metaImage = $metaImage ?? url('brand/findibs-avatar.png');
     $metaImageSize = $metaImageSize ?? [1024, 1024];
     $metaImageAlt = $metaImageAlt ?? $store['name'];
 @endphp

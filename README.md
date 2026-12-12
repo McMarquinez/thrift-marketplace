@@ -1,6 +1,6 @@
-# Findora
+# Findibs
 
-A neighborhood marketplace for brand-new creator samples — products sent to us for review videos, sold to neighbors well below retail instead of sitting in a storage box.
+A neighborhood marketplace for one-of-one steals — review pieces, local sellers' finds and gently tried items — sold to neighbors well below the usual price, each with an honest condition note.
 
 > **Status:** 🚧 MVP — Active Development
 

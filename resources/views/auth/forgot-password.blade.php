@@ -7,7 +7,7 @@
 <div class="storefront-shell auth-shell">
     <div class="auth-layout">
         <aside class="auth-brand-panel" aria-label="Password reset help">
-            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><span>{{ $store['name'] }}</span></a>
+            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><x-wordmark /></a>
             <p class="auth-kicker">ACCOUNT RECOVERY</p>
             <h2>Let's get you back in.</h2>
             <p>Enter the email on your account and we'll send a secure link to set a new password.</p>

@@ -55,7 +55,7 @@
 
     <main class="receipt">
         <div class="center">
-            {{-- Store mark (public/brand/findora-mark.svg) in pure black and white: thermal printers can't print colour. --}}
+            {{-- Store mark (public/brand/findibs-mark.svg) in pure black and white: thermal printers can't print colour. --}}
             <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="{{ $storeName }} logo">
                 <rect width="48" height="48" rx="13" fill="#000"/>
                 <circle cx="21" cy="21" r="10.25" fill="none" stroke="#fff" stroke-width="4.5"/>

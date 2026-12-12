@@ -364,6 +364,15 @@ textarea {
     height: 100%;
 }
 
+.wordmark-accent {
+    color: var(--primary);
+}
+
+.footer-brand .wordmark-accent,
+.auth-brand .wordmark-accent {
+    color: #9fe0c8;
+}
+
 .brand-text {
     display: flex;
     flex-direction: column;

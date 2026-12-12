@@ -26,7 +26,7 @@
                         </div>
                         <div id="cartEmptyState" class="empty hidden">
                             <p class="empty-title">Your cart is empty</p>
-                            <p class="muted">Steals are waiting in the shop — most are one of one.</p>
+                            <p class="muted">Steals are waiting in the shop — stock is limited, so call dibs early.</p>
                             <a href="{{ route('storefront.home') }}#shop" class="btn btn-primary">Browse products</a>
                         </div>
                         <div id="cartItems" class="cart-items"></div>

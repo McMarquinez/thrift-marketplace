@@ -135,7 +135,7 @@ class ProductShareImage
         imagefilledrectangle($canvas, $fx - 8, $fy - 8, $fx + $fw + 7, $fy + $fh + 7, imagecolorallocate($canvas, 255, 255, 255));
         imagecopyresampled($canvas, $photo, $fx, $fy, 0, 0, $fw, $fh, $pw, $ph);
 
-        // Findora mark, bottom-right.
+        // Findibs mark, bottom-right.
         $markSize = 76;
         $mark = BrandMark::render($markSize);
         imagecopy($canvas, $mark, $w - $markSize - 28, $h - $markSize - 28, 0, 0, $markSize, $markSize);

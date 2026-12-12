@@ -70,7 +70,7 @@ class ProductPageController extends Controller
             'metaDescription' => implode(' ', $descriptionParts),
             'metaUrl' => $shareUrl,
             'metaType' => 'product',
-            'metaImage' => $socialImage ?? url('brand/findora-avatar.png'),
+            'metaImage' => $socialImage ?? url('brand/findibs-avatar.png'),
             'metaImageSize' => $socialImage ? [ProductShareImage::WIDTH, ProductShareImage::HEIGHT] : [1024, 1024],
             'metaImageAlt' => $product->name,
             'metaPrice' => (float) $product->price,

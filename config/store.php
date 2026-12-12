@@ -13,9 +13,9 @@
 */
 
 return [
-    'name' => env('STORE_NAME', 'Findora'),
+    'name' => env('STORE_NAME', 'Findibs'),
 
-    'tagline' => env('STORE_TAGLINE', 'Steals worth keeping quiet about.'),
+    'tagline' => env('STORE_TAGLINE', 'Find it. Call dibs.'),
 
     'short_mark' => env('STORE_MARK', 'F'),
 

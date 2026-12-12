@@ -7,7 +7,7 @@
 <div class="storefront-shell auth-shell">
     <div class="auth-layout">
         <aside class="auth-brand-panel" aria-label="Why create an account">
-            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><span>{{ $store['name'] }}</span></a>
+            <a href="{{ route('storefront.home') }}" class="auth-brand"><span class="brand-mark" aria-hidden="true"><x-brand-mark /></span><x-wordmark /></a>
             <p class="auth-kicker">YOUR ACCOUNT</p>
             <h2>Shop faster with your account.</h2>
             <p>Sign in to check out, keep your delivery details handy, and follow your orders.</p>

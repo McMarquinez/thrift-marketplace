@@ -139,6 +139,17 @@ aside.navbar .nav-link i {
     text-decoration: none;
 }
 
+/* "dibs" in the wordmark: mint on the dark sidebar, green on light bars */
+.admin-brand .wordmark-accent {
+    color: #9fe0c8;
+}
+
+header.top .admin-brand .wordmark-accent,
+.page .navbar:not(aside) .admin-brand .wordmark-accent,
+.page.page-center .admin-brand .wordmark-accent {
+    color: #0f5c47;
+}
+
 .admin-brand-mark {
     display: inline-block;
     flex: 0 0 auto;

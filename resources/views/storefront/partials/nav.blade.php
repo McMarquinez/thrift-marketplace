@@ -13,7 +13,7 @@
         <a href="{{ route('storefront.home') }}" class="brand" aria-label="{{ $store['name'] }} home">
             <span class="brand-mark" aria-hidden="true"><x-brand-mark /></span>
             <span class="brand-text">
-                <span class="brand-name">{{ $store['name'] }}</span>
+                <span class="brand-name"><x-wordmark /></span>
                 <span class="brand-tag">{{ $store['tagline'] }}</span>
             </span>
         </a>

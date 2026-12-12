@@ -32,11 +32,11 @@
 
                 <h2>3. Our products</h2>
                 <ul>
-                    <li><strong>Authentic.</strong> Everything we sell comes straight from the brand. No fakes, no repacks.</li>
-                    <li><strong>Condition.</strong> Items are brand-new or like-new. Every listing has a condition note, such as "Sealed" or "Tried once". Read it before you buy, because it describes that exact item.</li>
+                    <li><strong>Where items come from.</strong> Our items come from product reviews, brand partners and small local sellers. Some carry a well-known brand and some have no brand at all. We never pass off a copy as a brand-name item.</li>
+                    <li><strong>Condition.</strong> Not every item is brand-new: some were opened or tried, for example for a review. Every listing has a condition note, such as "Sealed", "Opened, never used" or "Tried once". Read it before you buy, because it describes that exact item.</li>
                     <li><strong>Photos.</strong> We photograph the actual item or the same product. Colors may look slightly different on your screen.</li>
                     <li><strong>Expiry dates.</strong> For skincare, makeup and other items with an expiry date, we show the date on the listing or the packaging.</li>
-                    <li><strong>Retail price.</strong> The crossed-out "Retail" price is the brand's usual store or online price when we listed the item. Our price is what you pay.</li>
+                    <li><strong>Retail price.</strong> The crossed-out "Retail" price is the item's usual store or online price when we listed it. Our price is what you pay.</li>
                 </ul>
 
                 <h2>4. Prices and availability</h2>
@@ -71,7 +71,7 @@
 
                 <h2 id="returns">7. Returns and refunds</h2>
                 <p>
-                    If your item arrives <strong>wrong, damaged, not as described in its condition note, or not authentic</strong>,
+                    If your item arrives <strong>wrong, damaged, not as described in its listing, or not the genuine brand it was listed as</strong>,
                     tell us within <strong>{{ $store['returnWindowDays'] }} {{ \Illuminate\Support\Str::plural('day', $store['returnWindowDays']) }}</strong>
                     of receiving it, with your order number and photos. We'll offer a replacement if we have one, or a full refund,
                     including any shipping fee you paid.

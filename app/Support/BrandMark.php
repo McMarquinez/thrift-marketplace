@@ -5,7 +5,7 @@ namespace App\Support;
 use GdImage;
 
 /**
- * Draws the Findora mark (magnifying glass + sparkle, 48-unit design) with GD.
+ * Draws the Findibs mark (magnifying glass + sparkle, 48-unit design) with GD.
  * Mirrors resources/views/components/brand-mark.blade.php.
  */
 class BrandMark

@@ -3,9 +3,9 @@
         <div class="footer-brand">
             <a href="{{ route('storefront.home') }}" class="brand brand-light">
                 <span class="brand-mark" aria-hidden="true"><x-brand-mark /></span>
-                <span class="brand-name">{{ $store['name'] }}</span>
+                <span class="brand-name"><x-wordmark /></span>
             </a>
-            <p class="footer-text">Authentic finds, way under retail. Small drops, big savings, no regrets.</p>
+            <p class="footer-text">Steals worth keeping quiet about. Honest condition notes on everything — call dibs, then gatekeep.</p>
         </div>
 
         <div class="footer-col">
@@ -46,7 +46,7 @@
             <a href="{{ route('storefront.terms') }}#returns">Returns &amp; refunds</a>
             <a href="{{ route('storefront.privacy') }}">Privacy Policy</a>
         </nav>
-        <p class="footer-note">Retail prices are the brand's typical store or online price at time of listing.</p>
+        <p class="footer-note">Retail is the item's usual store or online price when we listed it.</p>
     </div>
 </footer>
 
