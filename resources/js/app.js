@@ -706,6 +706,21 @@ if (storefrontApp) {
     };
 
     /* Product quick view */
+    // Item details as one compact row of chips. The quick view shows the first
+    // few and links to the full page for the rest, so the buy button stays in view.
+    const QUICK_VIEW_DETAILS = 5;
+    const detailChipsMarkup = (product) => {
+        const details = product.details || [];
+        if (!details.length) return '';
+        const shown = details.length > QUICK_VIEW_DETAILS + 1 ? details.slice(0, QUICK_VIEW_DETAILS) : details;
+        const more = details.length - shown.length;
+
+        return `<ul class="detail-chips" aria-label="Item details">
+            ${shown.map((detail) => `<li><span class="detail-chip-name">${escapeHtml(detail.name)}</span> ${escapeHtml(detail.value)}</li>`).join('')}
+            ${more > 0 ? `<li class="detail-chip-more"><a href="${escapeHtml(productUrl(product))}">+${more} more</a></li>` : ''}
+        </ul>`;
+    };
+
     // While the full product is loading, parts the summary lacks (gallery thumbs,
     // description) show as shimmer placeholders so the layout doesn't jump.
     const dialogMarkup = (product, { loading = false } = {}) => {
@@ -741,13 +756,15 @@ if (storefrontApp) {
                     <p class="product-brand">${escapeHtml([product.brand?.name, product.category?.name].filter(Boolean).join(' · '))}</p>
                     <h2 id="dialogTitle" class="dialog-title">${escapeHtml(product.name)}</h2>
                     ${priceBlock(product, { size: 'price-lg' })}
+                    ${detailChipsMarkup(product)}
                     <dl class="spec-list">
                         <div><dt>Condition</dt><dd>${escapeHtml(product.condition_label || humanize(product.condition))}</dd></div>
                         <div><dt>Availability</dt><dd>${stockLabel(qty, availabilityOf(product))}</dd></div>
                         <div><dt>Delivery</dt><dd>Free nearby</dd></div>
                     </dl>
-                    ${product.description || product.short_description
-                        ? `<div class="dialog-desc">${escapeHtml(product.description || product.short_description).replace(/\n/g, '<br>')}</div>`
+                    ${product.description_html
+                        // Cleaned server-side to a safe set of tags (App\Support\RichText).
+                        ? `<div class="dialog-desc rich-text">${product.description_html}</div>`
                         : loading ? `<div class="dialog-desc dialog-desc-skeleton" aria-hidden="true">
                             <span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-line-md"></span>
                         </div>` : ''}

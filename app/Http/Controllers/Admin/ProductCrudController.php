@@ -112,6 +112,9 @@ class ProductCrudController extends CrudController
     {
         CRUD::setValidation(ProductRequest::class);
 
+        // Ctrl+Enter / Cmd+Enter saves (adds no input of its own).
+        CRUD::addField(['name' => 'save_shortcut', 'type' => 'save_shortcut', 'wrapper' => ['class' => 'd-none']]);
+
         CRUD::field('sku')->label('SKU')
             ->default($this->crud->getCurrentOperation() === 'create' ? \App\Models\Product::nextSku() : null)
             ->hint('Filled in with the next free code. Change it if you like; leave it blank to get one automatically.');
@@ -129,8 +132,21 @@ class ProductCrudController extends CrudController
             'upload' => true,
             'hint' => 'The cover photo is what buyers see in the shop. Clear, well-lit photos sell faster.',
         ]);
-        CRUD::field('short_description')->type('textarea');
-        CRUD::field('description')->type('textarea');
+        CRUD::field('short_description')->type('textarea')
+            ->hint('One or two lines for link previews when the item is shared.');
+        CRUD::addField([
+            'name' => 'description',
+            'type' => 'rich_text',
+            'placeholder' => 'What is it, what is included, any flaws worth knowing…',
+            'hint' => 'Use bold, headings and lists to make it easy to scan. Pasted text keeps its basic formatting.',
+        ]);
+        CRUD::addField([
+            'name' => 'details',
+            'label' => 'Details',
+            'type' => 'product_details',
+            'suggestions' => $this->detailSuggestions(),
+            'hint' => 'Color, size, shade and the like. Shown as tags under the price in the shop.',
+        ]);
         CRUD::field('compare_at_price')->type('number')->label('Original retail price')
             ->prefix('PHP')
             ->attributes(['step' => '0.01', 'min' => 0])
@@ -182,10 +198,73 @@ class ProductCrudController extends CrudController
         $this->setupCreateOperation();
     }
 
+    /**
+     * Quick-add names and values: the presets first, then what other products
+     * already use (most used first), so the shop's own words come up next time.
+     *
+     * @return array<string, list<string>>
+     */
+    private function detailSuggestions(): array
+    {
+        $used = [];
+        \App\Models\Product::withTrashed()->whereNotNull('details')->pluck('details')
+            ->each(function ($details) use (&$used): void {
+                foreach (\App\Models\Product::normalizeDetails($details) as $detail) {
+                    $used[$detail['name']][$detail['value']] = ($used[$detail['name']][$detail['value']] ?? 0) + 1;
+                }
+            });
+
+        $suggestions = [];
+        $lookup = [];
+        foreach (\App\Models\Product::DETAIL_PRESETS as $name => $values) {
+            $suggestions[$name] = $values;
+            $lookup[mb_strtolower($name)] = $name;
+        }
+
+        // Custom names used on at least two products become chips too.
+        uksort($used, fn ($a, $b) => array_sum($used[$b]) <=> array_sum($used[$a]));
+        foreach ($used as $name => $counts) {
+            $key = $lookup[mb_strtolower($name)] ?? null;
+            if ($key === null) {
+                if (array_sum($counts) < 2 || count($suggestions) >= 20) {
+                    continue;
+                }
+                $key = $lookup[mb_strtolower($name)] = $name;
+                $suggestions[$key] = [];
+            }
+            arsort($counts);
+            $known = array_map('mb_strtolower', $suggestions[$key]);
+            foreach (array_keys($counts) as $value) {
+                if (! in_array(mb_strtolower((string) $value), $known, true)) {
+                    $suggestions[$key][] = (string) $value;
+                    $known[] = mb_strtolower((string) $value);
+                }
+            }
+            $suggestions[$key] = array_slice($suggestions[$key], 0, 24);
+        }
+
+        return $suggestions;
+    }
+
     public function store()
     {
+        // Ctrl+Shift+Enter: save and open a blank form, just this once. Backpack
+        // remembers the last save action as the Save button's default; keep
+        // whatever it was, and skip its "save action changed" notice.
+        $request = $this->crud->getRequest();
+        $once = $request->input('_save_shortcut') === 'new';
+        $remembered = session('create.saveAction');
+        if ($once) {
+            $request->merge(['_save_action' => 'save_and_new']);
+            CRUD::setOperationSetting('showSaveActionChange', false);
+        }
+
         $response = $this->traitStore();
         $this->syncPhotos();
+
+        if ($once) {
+            $remembered === null ? session()->forget('create.saveAction') : session(['create.saveAction' => $remembered]);
+        }
 
         return $response;
     }

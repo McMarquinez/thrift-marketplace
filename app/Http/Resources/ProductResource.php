@@ -23,6 +23,9 @@ class ProductResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'short_description' => $this->short_description,
+            // Safe HTML (rich text, or plain text turned into paragraphs).
+            'description_html' => $this->resource->descriptionHtml(),
+            'details' => $this->resource->detailsList(),
             'price' => (float) $this->price,
             'compare_at_price' => $this->compare_at_price !== null ? (float) $this->compare_at_price : null,
             'retail_price' => $this->retailPrice(),

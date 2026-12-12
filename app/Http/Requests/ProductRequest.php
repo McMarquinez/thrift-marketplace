@@ -35,6 +35,17 @@ class ProductRequest extends FormRequest
         }
         $fill['slug'] = $slug;
 
+        // Rich text: keep only the safe tags. An editor left empty saves as nothing.
+        if ($this->has('description')) {
+            $fill['description'] = \App\Support\RichText::clean((string) $this->input('description')) ?: null;
+        }
+
+        // Detail rows: blanks dropped, so an untouched quick-add row doesn't save.
+        // The form always sends details_shown, so removing every row clears them.
+        if ($this->has('details') || $this->boolean('details_shown')) {
+            $fill['details'] = \App\Models\Product::normalizeDetails($this->input('details')) ?: null;
+        }
+
         $this->merge($fill);
     }
 
@@ -53,6 +64,9 @@ class ProductRequest extends FormRequest
             'slug' => ['required', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($id)],
             'description' => ['nullable', 'string'],
             'short_description' => ['nullable', 'string'],
+            'details' => ['nullable', 'array', 'max:30'],
+            'details.*.name' => ['required', 'string', 'max:60'],
+            'details.*.value' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0'],
             'compare_at_price' => ['nullable', 'numeric', 'gte:price'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
@@ -94,6 +108,7 @@ class ProductRequest extends FormRequest
     {
         return [
             'compare_at_price.gte' => 'The original retail price should be the same as or higher than our price.',
+            'details.max' => 'Up to 30 details per product.',
             'new_photos.max' => 'You can add up to 10 photos at a time.',
             'new_photos.*.image' => 'Each photo must be an image file.',
             'new_photos.*.mimes' => 'Photos must be JPG, PNG or WebP. On iPhone: Settings → Camera → Formats → Most Compatible.',

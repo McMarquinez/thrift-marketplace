@@ -75,6 +75,14 @@
                         <p class="price-save">{{ $status === 'sold' ? 'Someone saved' : 'You save' }} {{ \App\Support\Store::money($savings) }}</p>
                     @endif
 
+                    @if ($details = $product->detailsList())
+                        <ul class="detail-chips" aria-label="Item details">
+                            @foreach ($details as $detail)
+                                <li><span class="detail-chip-name">{{ $detail['name'] }}</span> {{ $detail['value'] }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+
                     <dl class="spec-list">
                         <div><dt>Condition</dt><dd>{{ $product->conditionLabel() }}</dd></div>
                         <div><dt>Availability</dt><dd>
@@ -91,8 +99,10 @@
                         <div><dt>Delivery</dt><dd>Free nearby</dd></div>
                     </dl>
 
-                    @if ($product->description || $product->short_description)
-                        <div class="dialog-desc product-detail-desc">{!! nl2br(e($product->description ?: $product->short_description)) !!}</div>
+                    @php($descriptionHtml = $product->descriptionHtml())
+                    @if ($descriptionHtml !== '')
+                        {{-- Cleaned to a safe set of tags by App\Support\RichText. --}}
+                        <div class="dialog-desc product-detail-desc rich-text">{!! $descriptionHtml !!}</div>
                     @endif
 
                     @if ($status === 'sold')
