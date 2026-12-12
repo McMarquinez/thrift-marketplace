@@ -3755,3 +3755,123 @@ a.account-stat:hover {
 @keyframes btn-spin {
     to { transform: rotate(360deg); }
 }
+
+/* ================================================================== *
+ * Order cancellation and closed orders
+ * ================================================================== */
+
+.success-icon.is-closed {
+    background: var(--bad-soft);
+    color: var(--bad);
+}
+
+.btn-link-danger {
+    background: transparent;
+    border-color: transparent;
+    color: var(--bad);
+    font-weight: 600;
+}
+
+.btn-link-danger:hover:not(:disabled) {
+    background: var(--bad-soft);
+}
+
+.my-order-note {
+    margin: 0.5rem 0 0;
+    padding: 0.55rem 0.75rem;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.my-order-note.is-bad {
+    background: var(--bad-soft);
+    color: var(--bad);
+}
+
+.tracking-number {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    user-select: all;
+}
+
+.panel-cancel {
+    margin-top: 0.75rem;
+    text-align: center;
+}
+
+.cancel-dialog {
+    width: min(460px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    margin: auto;
+    padding: 1.4rem;
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    background: var(--surface);
+    color: var(--ink);
+    overflow: auto;
+    text-align: left;
+}
+
+.cancel-dialog::backdrop {
+    background: rgba(10, 18, 15, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.cancel-form {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.cancel-form > * {
+    margin: 0;
+}
+
+.cancel-title {
+    font-size: 1.15rem;
+    line-height: 1.3;
+}
+
+.cancel-reasons {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.cancel-reasons legend {
+    margin-bottom: 0.4rem;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.cancel-reason {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.cancel-reason:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+}
+
+.cancel-reason input {
+    accent-color: var(--primary);
+}
+
+.cancel-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

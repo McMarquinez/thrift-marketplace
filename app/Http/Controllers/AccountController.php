@@ -27,7 +27,7 @@ class AccountController extends Controller
             ->whereNotIn('payment_status', LoyaltyService::VOID_PAYMENT_STATUSES);
 
         // Earned minus earned points taken back when an order didn't go through.
-        $earned = (int) $user->loyaltyTransactions()
+        $earned = (float) $user->loyaltyTransactions()
             ->whereIn('type', [LoyaltyTransaction::TYPE_EARN, LoyaltyTransaction::TYPE_REVERSE])
             ->sum('points');
 

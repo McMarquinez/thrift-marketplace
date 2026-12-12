@@ -31,7 +31,7 @@ class LoyaltyTransaction extends Model
 
     protected function casts(): array
     {
-        return ['points' => 'integer'];
+        return ['points' => 'float'];
     }
 
     public function user(): BelongsTo
@@ -51,7 +51,7 @@ class LoyaltyTransaction extends Model
 
     public function pointsForAdmin(): string
     {
-        return ($this->points > 0 ? '+' : '').number_format($this->points);
+        return ($this->points > 0 ? '+' : ($this->points < 0 ? '−' : '')).\App\Support\Store::points(abs($this->points));
     }
 
     public function customerForAdmin(): string
@@ -66,6 +66,6 @@ class LoyaltyTransaction extends Model
 
     public function balanceForAdmin(): string
     {
-        return $this->user ? number_format($this->user->loyaltyBalance()) : '';
+        return $this->user ? \App\Support\Store::points($this->user->loyaltyBalance()) : '';
     }
 }

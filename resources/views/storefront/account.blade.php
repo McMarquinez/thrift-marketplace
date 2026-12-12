@@ -23,7 +23,7 @@
                 @if ($store['loyaltyEnabled'])
                     <a class="card account-stat" href="{{ route('storefront.rewards') }}">
                         <p class="account-stat-label">Points balance</p>
-                        <p class="account-stat-value">{{ number_format($balance) }} <span>pts</span></p>
+                        <p class="account-stat-value">{{ \App\Support\Store::points($balance) }} <span>pts</span></p>
                         <p class="muted small">
                             @if ($balance < 0)
                                 Your next points fill this in first.
@@ -34,7 +34,7 @@
                     </a>
                     <div class="card account-stat">
                         <p class="account-stat-label">Points earned</p>
-                        <p class="account-stat-value">{{ number_format($pointsEarned) }} <span>pts</span></p>
+                        <p class="account-stat-value">{{ \App\Support\Store::points($pointsEarned) }} <span>pts</span></p>
                         <p class="muted small">From all your paid orders</p>
                     </div>
                 @endif

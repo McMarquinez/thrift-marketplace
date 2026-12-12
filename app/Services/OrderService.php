@@ -128,11 +128,11 @@ class OrderService
             }
 
             // Rewards points, applied after promotions and only for signed-in customers.
-            if ($user !== null && (int) ($payload['redeem_points'] ?? 0) > 0) {
+            if ($user !== null && (float) ($payload['redeem_points'] ?? 0) > 0) {
                 $redeemed = $this->loyaltyService->redeemForOrder(
                     $user,
                     $order,
-                    (int) $payload['redeem_points'],
+                    (float) $payload['redeem_points'],
                     max(0, $subtotal - $discountAmount),
                 );
                 if ($redeemed['points'] > 0) {

@@ -36,9 +36,9 @@ class User extends Authenticatable
      * Current rewards points. Can be below zero when a cancelled order's earned
      * points had already been spent; nothing can be spent until it is back up.
      */
-    public function loyaltyBalance(): int
+    public function loyaltyBalance(): float
     {
-        return (int) $this->loyaltyTransactions()->sum('points');
+        return round((float) $this->loyaltyTransactions()->sum('points'), 2);
     }
 
     public function isAdmin(): bool

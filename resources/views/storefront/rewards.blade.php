@@ -23,7 +23,7 @@
             <section class="card rewards-balance" aria-label="Points balance">
                 <div>
                     <p class="muted small">Your points</p>
-                    <p class="rewards-points">{{ number_format($balance) }} <span>pts</span></p>
+                    <p class="rewards-points">{{ \App\Support\Store::points($balance) }} <span>pts</span></p>
                     @if ($balance < 0)
                         <p class="muted">Points from a cancelled order were taken back after you'd used them. Your next points fill this in first.</p>
                     @else
@@ -54,7 +54,7 @@
                                     <p class="rewards-history-what">{{ $tx->typeLabel() }}</p>
                                     <p class="muted small">{{ $tx->created_at->format('M j, Y') }}@if ($tx->note) · {{ $tx->note }}@endif</p>
                                 </div>
-                                <strong class="{{ $tx->points > 0 ? 'text-save' : '' }}">{{ $tx->points > 0 ? '+' : '−' }}{{ number_format(abs($tx->points)) }}</strong>
+                                <strong class="{{ $tx->points > 0 ? 'text-save' : '' }}">{{ $tx->points > 0 ? '+' : '−' }}{{ \App\Support\Store::points(abs($tx->points)) }}</strong>
                             </li>
                         @endforeach
                     </ul>

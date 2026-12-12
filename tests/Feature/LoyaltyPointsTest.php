@@ -18,7 +18,15 @@ class LoyaltyPointsTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Defaults: 5 points per PHP 100, 1 point = PHP 1, points cover up to 50% of items.
+    // These tests use 5 points per PHP 100 (the shop default is 1; see
+    // test_default_rate_earns_fractional_points), 1 point = PHP 1, and points
+    // cover up to 50% of items.
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['store.loyalty.points_per_100' => 5]);
+    }
 
     public function test_paid_order_earns_points_once(): void
     {
@@ -26,14 +34,14 @@ class LoyaltyPointsTest extends TestCase
         $this->checkout($user, $this->product(['price' => 1000]))->assertCreated();
         $order = Order::query()->firstOrFail();
 
-        $this->assertSame(0, $user->loyaltyBalance(), 'nothing until paid');
+        $this->assertSame(0.0, $user->loyaltyBalance(), 'nothing until paid');
 
         $this->markPaid($order);
         $this->markPaid($order);
         $order->update(['status' => Order::STATUS_COMPLETED]);
 
-        $this->assertSame(50, $user->loyaltyBalance());
-        $this->assertSame(50, $order->fresh()->points_earned);
+        $this->assertSame(50.0, $user->loyaltyBalance());
+        $this->assertSame(50.0, $order->fresh()->points_earned);
         $this->assertSame(1, LoyaltyTransaction::query()->where('type', 'earn')->count());
     }
 
@@ -47,7 +55,7 @@ class LoyaltyPointsTest extends TestCase
         $this->markPaid(Order::query()->firstOrFail());
 
         // Paid 800 for items -> 40 points.
-        $this->assertSame(40, $user->loyaltyBalance());
+        $this->assertSame(40.0, $user->loyaltyBalance());
     }
 
     public function test_points_pay_part_of_the_order_up_to_the_cap(): void
@@ -63,11 +71,11 @@ class LoyaltyPointsTest extends TestCase
 
         $order = Order::query()->firstOrFail();
         $this->assertSame(300.0, (float) $order->payments()->first()->amount);
-        $this->assertSame(700, $user->loyaltyBalance());
+        $this->assertSame(700.0, $user->loyaltyBalance());
 
         // Earns only on what was paid in cash: 300 -> 15 points.
         $this->markPaid($order);
-        $this->assertSame(715, $user->loyaltyBalance());
+        $this->assertSame(715.0, $user->loyaltyBalance());
     }
 
     public function test_cannot_spend_more_points_than_the_balance(): void
@@ -80,7 +88,7 @@ class LoyaltyPointsTest extends TestCase
             ->assertJsonPath('data.pricing.points_redeemed', 40)
             ->assertJsonPath('data.pricing.total', 960);
 
-        $this->assertSame(0, $user->loyaltyBalance());
+        $this->assertSame(0.0, $user->loyaltyBalance());
     }
 
     public function test_cancelled_or_expired_orders_return_spent_points(): void
@@ -90,16 +98,16 @@ class LoyaltyPointsTest extends TestCase
         $product = $this->product(['price' => 1000, 'stock_quantity' => 5]);
 
         $this->checkout($user, $product, ['redeem_points' => 100])->assertCreated();
-        $this->assertSame(0, $user->loyaltyBalance());
+        $this->assertSame(0.0, $user->loyaltyBalance());
 
         Order::query()->firstOrFail()->update(['status' => Order::STATUS_CANCELLED]);
-        $this->assertSame(100, $user->loyaltyBalance());
+        $this->assertSame(100.0, $user->loyaltyBalance());
 
         $this->checkout($user, $product, ['redeem_points' => 100])->assertCreated();
         Order::query()->latest('id')->firstOrFail()->update(['expires_at' => now()->subMinute()]);
         app(InventoryService::class)->expirePendingOrders();
 
-        $this->assertSame(100, $user->loyaltyBalance());
+        $this->assertSame(100.0, $user->loyaltyBalance());
     }
 
     public function test_cancelling_a_paid_order_takes_back_earned_points(): void
@@ -108,11 +116,11 @@ class LoyaltyPointsTest extends TestCase
         $this->checkout($user, $this->product(['price' => 1000]))->assertCreated();
         $order = Order::query()->firstOrFail();
         $this->markPaid($order);
-        $this->assertSame(50, $user->loyaltyBalance());
+        $this->assertSame(50.0, $user->loyaltyBalance());
 
         $order->fresh()->update(['status' => Order::STATUS_CANCELLED]);
 
-        $this->assertSame(0, $user->loyaltyBalance());
+        $this->assertSame(0.0, $user->loyaltyBalance());
     }
 
     public function test_admin_cancelling_a_paid_order_takes_back_its_earned_points(): void
@@ -121,7 +129,7 @@ class LoyaltyPointsTest extends TestCase
         $this->checkout($user, $this->product(['price' => 200]))->assertCreated();
         $order = Order::query()->firstOrFail();
         $this->markPaid($order);
-        $this->assertSame(10, $user->loyaltyBalance());
+        $this->assertSame(10.0, $user->loyaltyBalance());
 
         // Cancel from Admin -> Orders -> Edit, the way the shop does it.
         $order->refresh();
@@ -135,7 +143,7 @@ class LoyaltyPointsTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(Order::STATUS_CANCELLED, $order->fresh()->status);
-        $this->assertSame(0, $user->loyaltyBalance());
+        $this->assertSame(0.0, $user->loyaltyBalance());
         $this->assertDatabaseHas('loyalty_transactions', ['order_id' => $order->id, 'type' => 'reverse', 'points' => -10]);
     }
 
@@ -147,13 +155,13 @@ class LoyaltyPointsTest extends TestCase
         $this->checkout($user, $product)->assertCreated();
         $first = Order::query()->firstOrFail();
         $this->markPaid($first);
-        $this->assertSame(50, $user->loyaltyBalance());
+        $this->assertSame(50.0, $user->loyaltyBalance());
 
         // Spend all 50 on a second order, then cancel the first one.
         $this->checkout($user, $product, ['redeem_points' => 50])->assertJsonPath('data.pricing.points_redeemed', 50);
         $first->fresh()->update(['status' => Order::STATUS_CANCELLED]);
 
-        $this->assertSame(-50, $user->loyaltyBalance());
+        $this->assertSame(-50.0, $user->loyaltyBalance());
 
         // Nothing to spend while below zero; the next points fill the gap first.
         $this->actingAs($user)->postJson('/checkout/quote', ['items' => [['product_id' => $product->id, 'quantity' => 1]]])
@@ -170,7 +178,7 @@ class LoyaltyPointsTest extends TestCase
 
         $order->fresh()->update(['payment_status' => 'refunded']);
 
-        $this->assertSame(0, $user->loyaltyBalance());
+        $this->assertSame(0.0, $user->loyaltyBalance());
     }
 
     public function test_deleting_an_order_returns_spent_and_takes_back_earned_points(): void
@@ -180,11 +188,11 @@ class LoyaltyPointsTest extends TestCase
         $this->checkout($user, $this->product(['price' => 1000]), ['redeem_points' => 100])->assertCreated();
         $order = Order::query()->firstOrFail();
         $this->markPaid($order); // paid 900 -> 45 points
-        $this->assertSame(45, $user->loyaltyBalance());
+        $this->assertSame(45.0, $user->loyaltyBalance());
 
         $order->fresh()->delete();
 
-        $this->assertSame(100, $user->loyaltyBalance());
+        $this->assertSame(100.0, $user->loyaltyBalance());
     }
 
     public function test_admin_can_give_points_to_a_customer_below_zero(): void
@@ -198,7 +206,7 @@ class LoyaltyPointsTest extends TestCase
             'note' => 'Goodwill',
         ])->assertSessionHasNoErrors();
 
-        $this->assertSame(-20, $customer->loyaltyBalance());
+        $this->assertSame(-20.0, $customer->loyaltyBalance());
     }
 
     public function test_guest_api_orders_do_not_earn_or_spend_points(): void
@@ -249,7 +257,7 @@ class LoyaltyPointsTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.pricing.points_discount', 50);
         $this->markPaid(Order::query()->firstOrFail());
-        $this->assertSame(95, $user->loyaltyBalance()); // paid 950 -> 95 points
+        $this->assertSame(95.0, $user->loyaltyBalance()); // paid 950 -> 95 points
 
         Setting::query()->create(['key' => 'loyalty_enabled', 'value' => '0', 'type' => 'boolean']);
         \App\Support\Store::flush();
@@ -298,7 +306,7 @@ class LoyaltyPointsTest extends TestCase
             'note' => 'Thanks for your review',
         ])->assertRedirect();
 
-        $this->assertSame(75, $customer->loyaltyBalance());
+        $this->assertSame(75.0, $customer->loyaltyBalance());
         $this->assertDatabaseHas('loyalty_transactions', ['user_id' => $customer->id, 'type' => 'adjust', 'points' => 75]);
 
         $this->actingAs($admin, backpack_guard_name())->post('/admin/loyalty-transaction', [
@@ -307,7 +315,7 @@ class LoyaltyPointsTest extends TestCase
             'note' => 'Oops',
         ])->assertSessionHasErrors('points');
 
-        $this->assertSame(75, $customer->loyaltyBalance());
+        $this->assertSame(75.0, $customer->loyaltyBalance());
     }
 
     private function give(User $user, int $points, string $note = 'Gift'): void

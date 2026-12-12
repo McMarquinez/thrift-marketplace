@@ -29,22 +29,31 @@ class LoyaltyService
     /** A refunded payment undoes the order's points even if its status stays "paid". */
     public const VOID_PAYMENT_STATUSES = ['refunded'];
 
-    public function balance(User $user): int
+    public function balance(User $user): float
     {
         return $user->loyaltyBalance();
     }
 
-    /** Points an amount spent on items earns (shipping does not earn). */
-    public function pointsFor(float $amount): int
+    /**
+     * Points an amount spent on items earns (shipping does not earn), to the
+     * hundredth of a point: ₱150 at 1 point per ₱100 earns 1.5 points.
+     */
+    public function pointsFor(float $amount): float
     {
         if (! Store::loyaltyEnabled() || $amount <= 0) {
-            return 0;
+            return 0.0;
         }
 
-        return (int) floor(round($amount * Store::loyaltyPointsPer100() / 100, 4));
+        return self::floorPoints($amount * Store::loyaltyPointsPer100() / 100);
     }
 
-    public function valueOf(int $points): float
+    /** Round down to 2 decimals (never give a fraction more than earned). */
+    public static function floorPoints(float $points): float
+    {
+        return floor(round($points * 100, 4)) / 100;
+    }
+
+    public function valueOf(float $points): float
     {
         return round($points * Store::loyaltyPointValue(), 2);
     }
@@ -53,27 +62,28 @@ class LoyaltyService
      * Most points this order can use: limited by the balance and by the
      * share of the item total (after promotions) points may cover.
      */
-    public function maxRedeemable(int $balance, float $itemsAfterDiscount): int
+    public function maxRedeemable(float $balance, float $itemsAfterDiscount): float
     {
         $value = Store::loyaltyPointValue();
         if (! Store::loyaltyEnabled() || $balance <= 0 || $value <= 0 || $itemsAfterDiscount <= 0) {
-            return 0;
+            return 0.0;
         }
 
         $capPesos = $itemsAfterDiscount * Store::loyaltyMaxRedeemPercent() / 100;
 
-        return max(0, min($balance, (int) floor(round($capPesos / $value, 4))));
+        return max(0.0, min(self::floorPoints($balance), self::floorPoints($capPesos / $value)));
     }
 
     /**
      * Spend points on a new order. Call inside the order's transaction.
      *
-     * @return array{points: int, discount: float}
+     * @return array{points: float, discount: float}
      */
-    public function redeemForOrder(User $user, Order $order, int $requested, float $itemsAfterDiscount): array
+    public function redeemForOrder(User $user, Order $order, float $requested, float $itemsAfterDiscount): array
     {
+        $requested = self::floorPoints($requested);
         if ($requested <= 0 || ! Store::loyaltyEnabled()) {
-            return ['points' => 0, 'discount' => 0.0];
+            return ['points' => 0.0, 'discount' => 0.0];
         }
 
         // Lock the customer so two checkouts can't spend the same points.
@@ -81,7 +91,7 @@ class LoyaltyService
 
         $points = min($requested, $this->maxRedeemable($this->balance($user), $itemsAfterDiscount));
         if ($points <= 0) {
-            return ['points' => 0, 'discount' => 0.0];
+            return ['points' => 0.0, 'discount' => 0.0];
         }
 
         LoyaltyTransaction::query()->create([
@@ -145,11 +155,11 @@ class LoyaltyService
         DB::transaction(function () use ($order, $reason) {
             $why = "Order {$order->order_number} ".($reason ?? $this->voidReason($order));
 
-            if ((int) $order->points_redeemed > 0 && ! $this->has($order, LoyaltyTransaction::TYPE_REFUND)) {
-                $this->record($order, LoyaltyTransaction::TYPE_REFUND, (int) $order->points_redeemed, $why);
+            if ((float) $order->points_redeemed > 0 && ! $this->has($order, LoyaltyTransaction::TYPE_REFUND)) {
+                $this->record($order, LoyaltyTransaction::TYPE_REFUND, (float) $order->points_redeemed, $why);
             }
 
-            $earned = (int) LoyaltyTransaction::query()
+            $earned = (float) LoyaltyTransaction::query()
                 ->where('order_id', $order->id)
                 ->where('type', LoyaltyTransaction::TYPE_EARN)
                 ->value('points');
@@ -176,7 +186,7 @@ class LoyaltyService
         return LoyaltyTransaction::query()->where('order_id', $order->id)->where('type', $type)->exists();
     }
 
-    private function record(Order $order, string $type, int $points, string $note): bool
+    private function record(Order $order, string $type, float $points, string $note): bool
     {
         try {
             LoyaltyTransaction::query()->create([

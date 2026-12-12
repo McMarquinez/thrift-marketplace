@@ -84,8 +84,8 @@ class LoyaltyTransactionCrudController extends CrudController
             'attribute' => 'email',
             'options' => fn ($query) => $query->orderBy('email')->get(),
         ]);
-        CRUD::field('points')->type('number')->attributes(['step' => 1])
-            ->hint('Positive to give points (e.g. 50), negative to take them away (e.g. -20).');
+        CRUD::field('points')->type('number')->attributes(['step' => '0.01'])
+            ->hint('Positive to give points (e.g. 50 or 2.5), negative to take them away (e.g. -20).');
         CRUD::field('note')->type('text')->label('Reason')
             ->hint('Shown to the customer in their rewards history. Example: Thanks for your review!');
     }

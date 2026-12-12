@@ -84,13 +84,14 @@ class OrderProcessingTest extends TestCase
         $order = $this->placeOrder($product, 'local_delivery', $customer);
         $this->asAdmin()->post("/admin/order/{$order->id}/advance", ['from' => 'pending_payment']);
         $this->assertSame(1, $product->fresh()->stock_quantity);
-        $this->assertSame(50, $customer->loyaltyBalance());
+        $this->assertSame(10.0, $customer->loyaltyBalance()); // ₱1,000 at 1 point per ₱100
 
         $this->asAdmin()->post("/admin/order/{$order->id}/cancel")->assertRedirect();
 
         $this->assertSame(Order::STATUS_CANCELLED, $order->fresh()->status);
+        $this->assertSame(Order::CANCELLED_BY_SHOP, $order->fresh()->cancelled_by);
         $this->assertSame(2, $product->fresh()->stock_quantity);
-        $this->assertSame(0, $customer->loyaltyBalance());
+        $this->assertSame(0.0, $customer->loyaltyBalance());
 
         // Cancelling twice doesn't restock twice.
         $this->asAdmin()->post("/admin/order/{$order->id}/cancel");

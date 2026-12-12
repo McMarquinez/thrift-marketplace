@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Exceptions\InsufficientStockException;
+use App\Mail\OrderExpiredMail;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class InventoryService
 {
@@ -114,17 +116,39 @@ class InventoryService
      *
      * Since reservation is derived from pending orders, releasing only needs a status change.
      */
-    public function releaseReservation(Order $order, string $nextStatus = Order::STATUS_CANCELLED): void
-    {
+    public function releaseReservation(
+        Order $order,
+        string $nextStatus = Order::STATUS_CANCELLED,
+        ?string $reason = null,
+        ?string $by = null,
+    ): void {
         if (! in_array($nextStatus, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true)) {
             return;
         }
 
+        $expired = $nextStatus === Order::STATUS_EXPIRED;
+
         $order->update([
             'status' => $nextStatus,
-            'payment_status' => $nextStatus === Order::STATUS_EXPIRED ? 'expired' : $order->payment_status,
-            'cancelled_at' => $nextStatus === Order::STATUS_CANCELLED ? now() : $order->cancelled_at,
+            'payment_status' => $expired ? 'expired' : $order->payment_status,
+            'cancelled_at' => $expired ? $order->cancelled_at : now(),
+            'cancelled_by' => $by ?? ($expired ? Order::CANCELLED_BY_SYSTEM : Order::CANCELLED_BY_SHOP),
+            'cancel_reason' => $reason ?? ($expired ? 'Payment window passed' : null),
         ]);
+    }
+
+    /** Tell the customer by email that their unpaid order was closed. */
+    private function notifyExpired(Order $order): void
+    {
+        if (! filled($order->customer_email)) {
+            return;
+        }
+
+        try {
+            Mail::to($order->customer_email)->queue(new OrderExpiredMail($order));
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function expirePendingOrders(?Carbon $asOf = null): int
@@ -140,8 +164,26 @@ class InventoryService
         $expired = 0;
 
         foreach ($orders as $order) {
-            $this->releaseReservation($order, Order::STATUS_EXPIRED);
-            $expired++;
+            $closed = DB::transaction(function () use ($order, $asOf) {
+                // Re-check under a lock: payment or proof may have just arrived,
+                // or another request may have expired it already.
+                $locked = Order::query()->lockForUpdate()->find($order->id);
+                if (! $locked
+                    || $locked->status !== Order::STATUS_PENDING_PAYMENT
+                    || $locked->expires_at === null
+                    || ! $locked->expires_at->lt($asOf)) {
+                    return null;
+                }
+
+                $this->releaseReservation($locked, Order::STATUS_EXPIRED);
+
+                return $locked;
+            });
+
+            if ($closed) {
+                $expired++;
+                $this->notifyExpired($closed);
+            }
         }
 
         return $expired;

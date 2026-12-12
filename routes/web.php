@@ -63,6 +63,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/account/orders', [MyOrdersController::class, 'index'])
         ->name('storefront.my-orders');
 
+    Route::post('/account/orders/{orderNumber}/cancel', [MyOrdersController::class, 'cancel'])
+        ->middleware('throttle:10,1')
+        ->name('storefront.orders.cancel');
+
     // My orders used to live here; keep old links and bookmarks working.
     Route::permanentRedirect('/my-orders', '/account/orders');
 

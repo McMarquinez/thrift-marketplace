@@ -87,6 +87,14 @@ class Store
         return self::nonNegative(self::setting('loyalty_points_per_100', config('store.loyalty.points_per_100')));
     }
 
+    /** "1.5", "12", "1,234.25": points with up to 2 decimals, no trailing zeros. */
+    public static function points(float|int|string|null $points): string
+    {
+        $formatted = number_format(round((float) $points, 2), 2);
+
+        return rtrim(rtrim($formatted, '0'), '.');
+    }
+
     public static function loyaltyPointValue(): float
     {
         return self::nonNegative(self::setting('loyalty_point_value', config('store.loyalty.point_value')));

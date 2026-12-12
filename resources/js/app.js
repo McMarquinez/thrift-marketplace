@@ -68,6 +68,9 @@ const productImage = (product) => {
 // (no z-index can beat them) and make everything outside them inert.
 const openModal = () => [...document.querySelectorAll('dialog[open]')].pop() || null;
 
+// Points keep up to 2 decimals: 1.5, 12, 1,234.25.
+const formatPoints = (value) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
 let toastTimer;
 let toastHideTimer;
 const showToast = (html) => {
@@ -449,6 +452,29 @@ document.addEventListener('click', async (event) => {
             setTimeout(() => { label.textContent = 'Copy link'; }, 2000);
         }
     }
+});
+
+/* Simple dialogs (e.g. "Cancel order"): [data-open-dialog="id"] opens, [data-close-dialog] closes. */
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-open-dialog]');
+    if (opener) {
+        const dialog = document.getElementById(opener.getAttribute('data-open-dialog'));
+        if (dialog && typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
+        return;
+    }
+    const closer = event.target.closest('[data-close-dialog]');
+    if (closer) {
+        closer.closest('dialog')?.close();
+        return;
+    }
+    // Click on the backdrop closes it.
+    if (event.target instanceof HTMLDialogElement && event.target.matches('.cancel-dialog')) {
+        event.target.close();
+    }
+});
+// Re-open a form dialog that came back with an error.
+document.querySelectorAll('dialog[data-open-on-load]').forEach((dialog) => {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
 });
 
 /* Password show/hide on auth pages */
@@ -1070,7 +1096,7 @@ if (cartPage) {
         const pointsDiscount = quote ? Number(quote.points_discount || 0) : 0;
         refs.pointsLine.classList.toggle('hidden', pointsDiscount <= 0);
         refs.points.textContent = `−${formatMoney(pointsDiscount)}`;
-        refs.pointsCount.textContent = quote?.points_redeemed ? `(${Number(quote.points_redeemed).toLocaleString()} pts)` : '';
+        refs.pointsCount.textContent = quote?.points_redeemed ? `(${formatPoints(quote.points_redeemed)} pts)` : '';
         refs.summaryTotal.textContent = formatMoney(Math.max(0, subtotal + fee - discount - pointsDiscount));
         renderRewards(quote);
         const totalSavings = savings + discount + pointsDiscount;
@@ -1149,12 +1175,12 @@ if (cartPage) {
         const canUse = Number(loyalty.max_redeemable) > 0;
         refs.rewardsUseRow.classList.toggle('hidden', !canUse);
         refs.rewardsUse.checked = state.usePoints && canUse;
-        refs.rewardsUseText.textContent = `Use ${Number(loyalty.max_redeemable).toLocaleString()} points for −${formatMoney(loyalty.max_redeem_value)}`;
-        refs.rewardsBalanceText.textContent = ` · you have ${Number(loyalty.balance).toLocaleString()}`;
+        refs.rewardsUseText.textContent = `Use ${formatPoints(loyalty.max_redeemable)} points for −${formatMoney(loyalty.max_redeem_value)}`;
+        refs.rewardsBalanceText.textContent = ` · you have ${formatPoints(loyalty.balance)}`;
 
         const earn = Number(loyalty.points_to_earn || 0);
         refs.rewardsEarnText.textContent = earn > 0
-            ? `You'll earn ${earn.toLocaleString()} points when this order is paid.`
+            ? `You'll earn ${formatPoints(earn)} points when this order is paid.`
             : '';
         refs.rewardsEarnText.classList.toggle('hidden', earn <= 0);
     };
@@ -1499,6 +1525,16 @@ if (trackOrderPage) {
         && !order.payment?.proof_submitted
         && (!order.expires_at || new Date(order.expires_at) > new Date());
 
+    const closedText = (order) => {
+        if (order.status === 'expired') {
+            return "This order was closed because we didn't receive payment before the payment window ended. The items went back on sale and you weren't charged. Already paid? Message us with your GCash reference number.";
+        }
+        if (order.cancelled_by === 'customer') {
+            return `You cancelled this order${order.cancel_reason ? `: ${order.cancel_reason}` : ''}.`;
+        }
+        return 'This order was cancelled. If you already paid, please message us and we\'ll sort it out.';
+    };
+
     const setStatus = (message, type) => {
         status.textContent = message;
         status.className = `form-status ${type}`;
@@ -1515,12 +1551,15 @@ if (trackOrderPage) {
                     <p class="muted small">Order</p>
                     <p class="track-number">${escapeHtml(order.order_number)}</p>
                 </div>
-                <span class="status-pill ${cancelled ? 'is-bad' : current >= 1 ? 'is-good' : 'is-wait'}">${escapeHtml(humanize(order.status))}</span>
+                <span class="status-pill ${cancelled ? 'is-bad' : current >= 1 ? 'is-good' : 'is-wait'}">${escapeHtml(order.status === 'expired' ? 'Closed · not paid' : humanize(order.status))}</span>
             </div>
             ${cancelled
-                ? `<p class="notice">This order was ${escapeHtml(order.status)}. If you already paid, please message us and we'll sort it out.</p>`
+                ? `<p class="notice">${escapeHtml(closedText(order))}</p>`
                 : `<ol class="timeline">${STEPS.map((step, i) => `
                     <li class="${i < current ? 'done' : i === current ? 'current' : ''}">${step.label}</li>`).join('')}</ol>`}
+            ${!cancelled && order.shipment?.tracking_number
+                ? `<p class="my-order-note">${escapeHtml(order.shipment.courier || 'Courier')} tracking no. <strong class="tracking-number">${escapeHtml(order.shipment.tracking_number)}</strong></p>`
+                : ''}
             ${needsProof(order) ? `<p class="notice">Waiting for your GCash payment. <a class="btn btn-primary btn-sm" href="/order-confirmation?order_number=${encodeURIComponent(order.order_number)}">Pay &amp; upload proof</a></p>` : ''}
             ${items.length ? `<ul class="track-items">${items.map((item) => `
                 <li><span>${escapeHtml(item.product_name)} × ${Number(item.quantity)}</span><span>${formatMoney(item.subtotal)}</span></li>`).join('')}</ul>` : ''}

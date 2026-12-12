@@ -27,6 +27,20 @@ class Order extends Model
     public const PAYMENT_GCASH = 'gcash';
     public const PAYMENT_COD = 'cod';
 
+    public const CANCELLED_BY_CUSTOMER = 'customer';
+    public const CANCELLED_BY_SHOP = 'shop';
+    public const CANCELLED_BY_SYSTEM = 'system';
+
+    /** Reasons a customer can pick when cancelling (key => label). */
+    public const CUSTOMER_CANCEL_REASONS = [
+        'changed_mind' => 'I changed my mind',
+        'ordered_by_mistake' => 'I ordered by mistake',
+        'change_items' => 'I want to change items or add more',
+        'payment_problem' => 'I had trouble paying',
+        'delivery_time' => 'Delivery or pickup time doesn\'t work for me',
+        'other' => 'Other reason',
+    ];
+
     protected $fillable = [
         'order_number',
         'customer_id',
@@ -53,6 +67,8 @@ class Order extends Model
         'expires_at',
         'paid_at',
         'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
     ];
 
     protected function casts(): array
@@ -62,8 +78,8 @@ class Order extends Model
             'shipping_fee' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'points_discount' => 'decimal:2',
-            'points_redeemed' => 'integer',
-            'points_earned' => 'integer',
+            'points_redeemed' => 'float',
+            'points_earned' => 'float',
             'total' => 'decimal:2',
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -119,6 +135,24 @@ class Order extends Model
     public function isCashOnDelivery(): bool
     {
         return $this->payment_method === self::PAYMENT_COD;
+    }
+
+    /** Admin: "Customer: I changed my mind", "Payment window passed", ... */
+    public function closedReasonForAdmin(): string
+    {
+        if (! in_array($this->status, [self::STATUS_CANCELLED, self::STATUS_EXPIRED], true)) {
+            return '';
+        }
+
+        $who = match ($this->cancelled_by) {
+            self::CANCELLED_BY_CUSTOMER => 'Customer',
+            self::CANCELLED_BY_SHOP => 'Shop',
+            default => null,
+        };
+        $reason = $this->cancel_reason
+            ?? ($this->status === self::STATUS_EXPIRED ? 'Payment window passed' : null);
+
+        return trim(($who ? $who.($reason ? ': ' : '') : '').($reason ?? ''));
     }
 
     public function scopePendingPayment(Builder $query): Builder

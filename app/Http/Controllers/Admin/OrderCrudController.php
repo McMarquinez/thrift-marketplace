@@ -48,7 +48,11 @@ class OrderCrudController extends CrudController
      */
     protected function setupListOperation()
     {
+        // Close unpaid orders whose payment window passed, even if the scheduler isn't running.
+        app(\App\Services\InventoryService::class)->expirePendingOrders();
+
         CRUD::addClause('orderBy', 'created_at', 'desc');
+        CRUD::addClause('with', 'shipment');
 
         CRUD::addButtonFromView('top', 'process_orders', 'order_process_link', 'end');
         CRUD::addButtonFromView('line', 'open_payment', 'order_open_payment', 'beginning');
@@ -76,6 +80,22 @@ class OrderCrudController extends CrudController
         CRUD::column('payment_status');
         CRUD::column('status');
         CRUD::column('shipping_status');
+        CRUD::addColumn([
+            'name' => 'shipment_tracking',
+            'label' => 'Courier / tracking',
+            'type' => 'closure',
+            'function' => fn ($entry) => $entry->shipment
+                ? trim(($entry->shipment->courier ?? '').' '.($entry->shipment->tracking_number ?? '')) ?: 'No tracking yet'
+                : '',
+            'escaped' => true,
+        ]);
+        CRUD::addColumn([
+            'name' => 'cancel_reason',
+            'label' => 'Why closed',
+            'type' => 'closure',
+            'function' => fn ($entry) => $entry->closedReasonForAdmin(),
+            'escaped' => true,
+        ]);
         CRUD::column('created_at')->type('datetime');
     }
 
@@ -161,12 +181,45 @@ class OrderCrudController extends CrudController
         return redirect()->back();
     }
 
+    /**
+     * Courier and tracking number for an order's shipment (from Process orders).
+     * With "advance", also moves the order to its next step (e.g. Mark shipped).
+     */
+    public function saveShipment(Request $request, int $id): RedirectResponse
+    {
+        $order = Order::query()->with('shipment')->findOrFail($id);
+        $data = $request->validate([
+            'courier' => ['nullable', 'string', 'max:100'],
+            'tracking_number' => ['nullable', 'string', 'max:100'],
+            'shipping_fee' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'advance' => ['nullable', 'boolean'],
+            'from' => ['nullable', 'string'],
+        ]);
+
+        $workflow = app(OrderWorkflow::class);
+
+        try {
+            $workflow->saveShipment($order, $data);
+
+            if ($request->boolean('advance')) {
+                $order = $workflow->advance($order->fresh(), $data['from'] ?? null);
+                Alert::success("{$order->order_number}: shipment saved · ".OrderWorkflow::stageLabel($order).'.')->flash();
+            } else {
+                Alert::success("{$order->order_number}: shipment details saved.")->flash();
+            }
+        } catch (OrderWorkflowException|InsufficientStockException $exception) {
+            Alert::error($exception->getMessage())->flash();
+        }
+
+        return redirect()->back();
+    }
+
     public function cancel(int $id): RedirectResponse
     {
         $order = Order::query()->findOrFail($id);
 
         try {
-            $order = app(OrderWorkflow::class)->cancel($order);
+            $order = app(OrderWorkflow::class)->cancel($order, null, Order::CANCELLED_BY_SHOP);
             Alert::success("{$order->order_number} cancelled. Items are back in stock and any points were returned.")->flash();
         } catch (OrderWorkflowException $exception) {
             Alert::error($exception->getMessage())->flash();

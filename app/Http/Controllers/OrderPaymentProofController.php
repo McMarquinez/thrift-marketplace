@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\InventoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,12 +17,15 @@ use Illuminate\View\View;
  */
 class OrderPaymentProofController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request, InventoryService $inventory): View
     {
+        // Close unpaid orders whose payment window passed, even if the scheduler isn't running.
+        $inventory->expirePendingOrders();
+
         $orderNumber = (string) $request->query('order_number', '');
 
         $order = $orderNumber === '' ? null : Order::query()
-            ->with(['items', 'payments' => fn ($q) => $q->latest('id')])
+            ->with(['items', 'shipment', 'payments' => fn ($q) => $q->latest('id')])
             ->where('order_number', $orderNumber)
             ->where('user_id', $request->user()->id)
             ->first();

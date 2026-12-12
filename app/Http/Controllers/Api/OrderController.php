@@ -9,6 +9,7 @@ use App\Http\Requests\Api\StoreOrderRequest;
 use App\Http\Requests\Api\TrackOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
+use App\Services\InventoryService;
 use App\Services\OrderService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -43,12 +44,14 @@ class OrderController extends Controller
 
     public function show(Request $request, string $orderNumber): JsonResponse
     {
+        app(InventoryService::class)->expirePendingOrders();
+
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255'],
         ]);
 
         $order = Order::query()
-            ->with(['items', 'payments'])
+            ->with(['items', 'payments', 'shipment'])
             ->where('order_number', $orderNumber)
             ->where('customer_email', $validated['email'])
             ->first();
@@ -64,8 +67,10 @@ class OrderController extends Controller
 
     public function track(TrackOrderRequest $request): JsonResponse
     {
+        app(InventoryService::class)->expirePendingOrders();
+
         $order = Order::query()
-            ->with(['items', 'payments'])
+            ->with(['items', 'payments', 'shipment'])
             ->where('order_number', $request->string('order_number')->toString())
             ->where('customer_email', $request->string('email')->toString())
             ->first();

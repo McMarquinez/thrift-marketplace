@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\InventoryService;
 use App\Services\OrderWorkflow;
 use App\Services\OrderWorkflowException;
 use Illuminate\Http\RedirectResponse;
@@ -18,8 +19,11 @@ use Prologue\Alerts\Facades\Alert;
  */
 class ProcessOrdersController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, InventoryService $inventory): View
     {
+        // Close unpaid orders whose payment window passed, even if the scheduler isn't running.
+        $inventory->expirePendingOrders();
+
         $stages = OrderWorkflow::stageTitles();
         $counts = $this->counts();
 
@@ -30,7 +34,7 @@ class ProcessOrdersController extends Controller
         }
 
         $query = Order::query()
-            ->with(['items:id,order_id,product_name,quantity', 'payments' => fn ($q) => $q->latest('id')])
+            ->with(['items:id,order_id,product_name,quantity', 'shipment', 'payments' => fn ($q) => $q->latest('id')])
             ->whereIn('status', OrderWorkflow::STAGES[$stage]);
 
         if ($stage === OrderWorkflow::STAGE_PAYMENT) {

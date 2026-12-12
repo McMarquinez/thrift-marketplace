@@ -126,6 +126,33 @@ class OrderWorkflow
     }
 
     /**
+     * Whether the customer can cancel the order themselves: before it's packed,
+     * and only while no money has changed hands. Once a GCash payment (or its
+     * proof) is in, a refund is needed, so the customer contacts the shop.
+     */
+    public static function customerCanCancel(Order $order): bool
+    {
+        return self::customerCancelBlocker($order) === null;
+    }
+
+    /** Why the customer can't cancel, in their words, or null when they can. */
+    public static function customerCancelBlocker(Order $order): ?string
+    {
+        $proofSent = $order->payments()->whereNotNull('proof_submitted_at')->exists();
+
+        return match (true) {
+            in_array($order->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true) => 'This order is already closed.',
+            $order->status === Order::STATUS_PENDING_PAYMENT && $order->expires_at !== null && $order->expires_at->isPast()
+                => 'The payment window for this order has passed, so it is being closed.',
+            $order->payment_status === Payment::STATUS_PAID || $proofSent
+                => 'You already sent payment for this order. Please contact us to cancel it and arrange a refund.',
+            $order->status === Order::STATUS_PENDING_PAYMENT => null,
+            in_array($order->status, [Order::STATUS_PAID, Order::STATUS_PROCESSING], true) && $order->isCashOnDelivery() => null,
+            default => 'This order is already being packed or on its way, so it can no longer be cancelled here. Please contact us.',
+        };
+    }
+
+    /**
      * Move an order one step forward. $from is the status the admin saw, so a
      * double click or a stale page can't skip a step.
      *
@@ -192,7 +219,9 @@ class OrderWorkflow
 
             $locked->update($changes);
 
-            if ($shipment = $locked->shipment) {
+            // Every delivery order gets a shipment record that follows its steps.
+            if ($locked->delivery_method !== Store::DELIVERY_PICKUP) {
+                $shipment = $locked->shipment ?? $this->newShipment($locked);
                 $shipment->update(array_filter([
                     'status' => $shippingStatus,
                     'shipped_at' => $next['status'] === Order::STATUS_SHIPPED ? ($shipment->shipped_at ?? now()) : null,
@@ -205,24 +234,81 @@ class OrderWorkflow
     }
 
     /**
+     * Add or update the courier and tracking number of an order's shipment.
+     *
+     * @param array{courier?: ?string, tracking_number?: ?string, shipping_fee?: float|string|null} $data
+     * @throws OrderWorkflowException
+     */
+    public function saveShipment(Order $order, array $data): Shipment
+    {
+        if ($order->delivery_method === Store::DELIVERY_PICKUP) {
+            throw new OrderWorkflowException("{$order->order_number} is for pickup, so it has no shipment.");
+        }
+        if (in_array($order->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true)) {
+            throw new OrderWorkflowException("{$order->order_number} is ".strtolower(self::stageLabel($order)).', so it has no shipment.');
+        }
+
+        $shipment = $order->shipment ?? $this->newShipment($order);
+        $shipment->update([
+            'courier' => filled($data['courier'] ?? null) ? trim((string) $data['courier']) : null,
+            'tracking_number' => filled($data['tracking_number'] ?? null) ? trim((string) $data['tracking_number']) : null,
+            'shipping_fee' => isset($data['shipping_fee']) && $data['shipping_fee'] !== ''
+                ? round((float) $data['shipping_fee'], 2)
+                : $shipment->shipping_fee,
+        ]);
+
+        return $shipment->fresh();
+    }
+
+    private function newShipment(Order $order): Shipment
+    {
+        return $order->shipment()->create([
+            'shipping_fee' => (float) $order->shipping_fee,
+            'status' => match ($order->status) {
+                Order::STATUS_PACKED => Shipment::STATUS_PROCESSING,
+                Order::STATUS_SHIPPED => Shipment::STATUS_SHIPPED,
+                Order::STATUS_COMPLETED => Shipment::STATUS_DELIVERED,
+                default => Shipment::STATUS_PENDING,
+            },
+        ]);
+    }
+
+    /**
+     * The customer cancels their own order (see customerCanCancel()).
+     *
+     * @throws OrderWorkflowException
+     */
+    public function cancelByCustomer(Order $order, string $reason): Order
+    {
+        return DB::transaction(function () use ($order, $reason) {
+            $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if (($blocker = self::customerCancelBlocker($locked)) !== null) {
+                throw new OrderWorkflowException($blocker);
+            }
+
+            return $this->cancel($locked, $reason, Order::CANCELLED_BY_CUSTOMER);
+        });
+    }
+
+    /**
      * Cancel before the order leaves. Paid orders put their items back on the
      * shelf; rewards points are handled by the order's status change.
      *
      * @throws OrderWorkflowException
      */
-    public function cancel(Order $order): Order
+    public function cancel(Order $order, ?string $reason = null, string $by = Order::CANCELLED_BY_SHOP): Order
     {
         if (! self::canCancel($order)) {
             throw new OrderWorkflowException("{$order->order_number} can't be cancelled once it's ".strtolower(self::stageLabel($order)).'.');
         }
 
         if ($order->status === Order::STATUS_PENDING_PAYMENT) {
-            $this->inventoryService->releaseReservation($order, Order::STATUS_CANCELLED);
+            $this->inventoryService->releaseReservation($order, Order::STATUS_CANCELLED, $reason, $by);
 
             return $order->fresh();
         }
 
-        return DB::transaction(function () use ($order) {
+        return DB::transaction(function () use ($order, $reason, $by) {
             $locked = Order::query()->lockForUpdate()->with('items')->findOrFail($order->id);
             if (! in_array($locked->status, self::STOCK_DEDUCTED, true)) {
                 throw new OrderWorkflowException("{$order->order_number} was just updated by someone else. Refresh and try again.");
@@ -232,7 +318,12 @@ class OrderWorkflow
                 Product::query()->whereKey($item->product_id)->increment('stock_quantity', (int) $item->quantity);
             }
 
-            $locked->update(['status' => Order::STATUS_CANCELLED, 'cancelled_at' => now()]);
+            $locked->update([
+                'status' => Order::STATUS_CANCELLED,
+                'cancelled_at' => now(),
+                'cancelled_by' => $by,
+                'cancel_reason' => $reason,
+            ]);
 
             return $locked->fresh();
         });

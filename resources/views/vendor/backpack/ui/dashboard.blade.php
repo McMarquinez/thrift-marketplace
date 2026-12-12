@@ -331,7 +331,7 @@
                             <dd class="{{ $inv['slowMovers'] > 0 ? 'text-warning' : '' }}">{{ $inv['slowMovers'] }} @if($inv['slowMovers'] > 0)<span class="text-muted">· {{ $short($inv['slowMoverValue']) }}</span>@endif</dd>
                         </div>
                         @if(\App\Support\Store::loyaltyEnabled() || $inv['pointsOutstanding'] > 0)
-                            <div><dt>Unspent customer points</dt><dd>{{ number_format($inv['pointsOutstanding']) }} <span class="text-muted">· {{ $money($inv['pointsValue']) }}</span></dd></div>
+                            <div><dt>Unspent customer points</dt><dd>{{ \App\Support\Store::points($inv['pointsOutstanding']) }} <span class="text-muted">· {{ $money($inv['pointsValue']) }}</span></dd></div>
                         @endif
                     </dl>
                 </div>

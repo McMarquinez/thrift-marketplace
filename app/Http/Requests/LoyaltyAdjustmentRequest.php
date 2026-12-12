@@ -17,7 +17,7 @@ class LoyaltyAdjustmentRequest extends FormRequest
     {
         return [
             'user_id' => ['required', 'integer', 'exists:users,id'],
-            'points' => ['required', 'integer', 'not_in:0', 'between:-1000000,1000000'],
+            'points' => ['required', 'numeric', 'decimal:0,2', 'not_in:0', 'between:-1000000,1000000'],
             'note' => ['required', 'string', 'max:255'],
         ];
     }
@@ -30,11 +30,11 @@ class LoyaltyAdjustmentRequest extends FormRequest
                     return;
                 }
 
-                $points = $this->integer('points');
+                $points = round((float) $this->input('points'), 2);
                 $balance = User::query()->find($this->integer('user_id'))?->loyaltyBalance() ?? 0;
                 // Taking points away can't push a balance below zero (giving is always fine).
                 if ($points < 0 && $balance + $points < 0) {
-                    $validator->errors()->add('points', "This customer only has {$balance} points.");
+                    $validator->errors()->add('points', 'This customer only has '.\App\Support\Store::points($balance).' points.');
                 }
             },
         ];

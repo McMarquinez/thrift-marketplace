@@ -46,7 +46,7 @@
                         <a href="{{ route('storefront.account') }}">My account</a>
                         <a href="{{ route('storefront.my-orders') }}">My orders</a>
                         @if ($store['loyaltyEnabled'])
-                            <a href="{{ route('storefront.rewards') }}">Rewards <span class="points-chip">{{ number_format($user->loyaltyBalance()) }} pts</span></a>
+                            <a href="{{ route('storefront.rewards') }}">Rewards <span class="points-chip">{{ \App\Support\Store::points($user->loyaltyBalance()) }} pts</span></a>
                         @endif
                         <a class="account-menu-mobile" href="{{ route('storefront.contact') }}">Contact</a>
                         <form method="POST" action="{{ route('logout') }}">

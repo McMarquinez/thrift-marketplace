@@ -18,6 +18,16 @@
         OrderWorkflow::STAGE_OUT => 'On the way or waiting for pickup. Mark them completed once the customer has them (and you have the cash for COD orders).',
         OrderWorkflow::STAGE_DONE => 'The 50 most recently completed orders.',
     ];
+    // data-* attributes that fill the shipment modal for one order.
+    $shipmentData = fn ($order) => collect([
+        'data-action' => route('admin.order.shipment', ['id' => $order->id]),
+        'data-order' => $order->order_number,
+        'data-from' => $order->status,
+        'data-next' => OrderWorkflow::nextStep($order)['label'] ?? '',
+        'data-courier' => $order->shipment?->courier ?? '',
+        'data-tracking' => $order->shipment?->tracking_number ?? '',
+        'data-fee' => number_format((float) ($order->shipment?->shipping_fee ?? $order->shipping_fee), 2, '.', ''),
+    ])->map(fn ($v, $k) => $k.'="'.e($v).'"')->join(' ');
 @endphp
 
 @section('header')
@@ -105,7 +115,13 @@
                                     @endif
                                 </td>
                                 <td class="text-nowrap">
-                                    @if ($next)
+                                    @if ($next && $order->status === \App\Models\Order::STATUS_PACKED && $order->delivery_method === 'shipping')
+                                        {{-- Courier orders: add the tracking number while marking them shipped. --}}
+                                        <button type="button" class="btn btn-sm btn-success shipment-open"
+                                                data-bs-toggle="modal" data-bs-target="#shipmentModal" data-advance="1" {!! $shipmentData($order) !!}>
+                                            <i class="la {{ $next['icon'] }}"></i> {{ $next['label'] }}
+                                        </button>
+                                    @elseif ($next)
                                         <button type="submit" form="next-{{ $order->id }}" class="btn btn-sm btn-success">
                                             <i class="la {{ $next['icon'] }}"></i> {{ $next['label'] }}
                                         </button>
@@ -131,6 +147,17 @@
                                     <span class="badge bg-{{ $order->delivery_method === 'pickup' ? 'purple' : ($order->delivery_method === 'shipping' ? 'orange' : 'teal') }}-lt">{{ AdminDashboard::deliveryLabel($order->delivery_method) }}</span>
                                     @if ($order->delivery_method !== 'pickup')
                                         <div class="small text-muted process-address">{{ \Illuminate\Support\Str::limit($order->shipping_address, 70) }}</div>
+                                        @if ($stage !== OrderWorkflow::STAGE_PAYMENT)
+                                            <div class="small mt-1 process-shipment">
+                                                @if ($order->shipment && ($order->shipment->courier || $order->shipment->tracking_number))
+                                                    <i class="la la-shipping-fast"></i>
+                                                    {{ $order->shipment->courier ?: 'Courier' }}@if ($order->shipment->tracking_number) · <span class="text-nowrap">{{ $order->shipment->tracking_number }}</span>@endif
+                                                    <a href="#" class="shipment-open ms-1" data-bs-toggle="modal" data-bs-target="#shipmentModal" data-advance="0" {!! $shipmentData($order) !!}>Edit</a>
+                                                @else
+                                                    <a href="#" class="shipment-open" data-bs-toggle="modal" data-bs-target="#shipmentModal" data-advance="0" {!! $shipmentData($order) !!}><i class="la la-plus"></i> Add courier / tracking</a>
+                                                @endif
+                                            </div>
+                                        @endif
                                     @endif
                                 </td>
                                 <td>
@@ -243,6 +270,82 @@
             </div>
         </div>
     </div>
+@endpush
+
+@push('after_scripts')
+    {{-- Courier and tracking number for an order's shipment. --}}
+    <div class="modal fade" id="shipmentModal" tabindex="-1" aria-labelledby="shipmentModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="POST" id="shipmentForm" action="#">
+                @csrf
+                <input type="hidden" name="advance" id="shipmentAdvance" value="0">
+                <input type="hidden" name="from" id="shipmentFrom" value="">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="shipmentModalTitle">Shipment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="shipmentCourier">Courier</label>
+                        <input class="form-control" id="shipmentCourier" name="courier" maxlength="100" list="courierOptions" placeholder="e.g. J&amp;T Express, LBC, Lalamove, our rider">
+                        <datalist id="courierOptions">
+                            <option value="J&amp;T Express"><option value="LBC"><option value="Ninja Van"><option value="Flash Express">
+                            <option value="Lalamove"><option value="Grab Express"><option value="Our rider">
+                        </datalist>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="shipmentTracking">Tracking number</label>
+                        <input class="form-control" id="shipmentTracking" name="tracking_number" maxlength="100" autocomplete="off">
+                        <div class="form-hint">Customers see it when they track their order.</div>
+                    </div>
+                    <div>
+                        <label class="form-label" for="shipmentFee">Shipping cost (PHP)</label>
+                        <input class="form-control" id="shipmentFee" name="shipping_fee" type="number" step="0.01" min="0">
+                        <div class="form-hint">What you paid the courier. Starts at the fee the customer paid.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary me-auto" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-outline-primary" id="shipmentSaveOnly">Save</button>
+                    <button type="submit" class="btn btn-success" id="shipmentSaveAdvance"><i class="la la-truck me-1"></i> <span>Save &amp; mark shipped</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+        (() => {
+            const modal = document.getElementById('shipmentModal');
+            const form = document.getElementById('shipmentForm');
+            if (!modal || !form) return;
+            const $ = (id) => document.getElementById(id);
+
+            document.addEventListener('click', (event) => {
+                const opener = event.target.closest('.shipment-open');
+                if (!opener) return;
+                event.preventDefault();
+                const d = opener.dataset;
+                form.action = d.action;
+                $('shipmentModalTitle').textContent = `Shipment · ${d.order}`;
+                $('shipmentCourier').value = d.courier || '';
+                $('shipmentTracking').value = d.tracking || '';
+                $('shipmentFee').value = d.fee || '';
+                $('shipmentFrom').value = d.from || '';
+                const advance = d.advance === '1';
+                $('shipmentSaveAdvance').hidden = !advance;
+                $('shipmentSaveAdvance').querySelector('span').textContent = `Save & ${(d.next || 'continue').toLowerCase()}`;
+                $('shipmentSaveOnly').className = advance ? 'btn btn-outline-primary' : 'btn btn-primary';
+                if (!modal.classList.contains('show') && window.bootstrap?.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(modal).show();
+                }
+                setTimeout(() => $(advance ? 'shipmentTracking' : 'shipmentCourier').focus(), 200);
+            });
+
+            // Which button sent the form decides whether the order also moves on.
+            form.addEventListener('submit', (event) => {
+                $('shipmentAdvance').value = event.submitter?.id === 'shipmentSaveAdvance' ? '1' : '0';
+            });
+        })();
+    </script>
 @endpush
 
 @push('after_styles')

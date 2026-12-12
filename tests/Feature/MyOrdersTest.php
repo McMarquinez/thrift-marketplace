@@ -74,7 +74,8 @@ class MyOrdersTest extends TestCase
             ->assertOk()
             ->assertSee('My account')
             ->assertSee('Hi, Nina')
-            ->assertSeeInOrder(['Points balance', '40', 'Points earned', '40', 'Total saved', '₱200'])
+            // ₱800 paid for items at 1 point per ₱100 = 8 points.
+            ->assertSeeInOrder(['Points balance', '8 <span>pts', 'Points earned', '8 <span>pts', 'Total saved', '₱200'], false)
             ->assertSeeInOrder([$pending, $paid])
             ->assertSee('nina@example.com');
     }

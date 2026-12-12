@@ -13,7 +13,9 @@
     $trackUrl = $order
         ? route('storefront.track', ['order_number' => $order->order_number, 'email' => $order->customer_email])
         : route('storefront.track');
-    $showProofForm = $awaitingGcash && ! $windowPassed && (! $proofSent || $errors->any());
+    $showProofForm = $awaitingGcash && ! $windowPassed && (! $proofSent || $errors->any()) && old('cancel_order') === null;
+    $closedNote = $order ? \App\Http\Controllers\MyOrdersController::closedNote($order) : null;
+    $canCancel = $order && \App\Services\OrderWorkflow::customerCanCancel($order);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -27,10 +29,17 @@
     <main class="section section-tight">
         <div class="container narrow">
             <article class="card panel-center">
-                <div class="success-icon" aria-hidden="true">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </div>
-                <h1 class="page-title">Thank you! Your order is in.</h1>
+                @if ($released)
+                    <div class="success-icon is-closed" aria-hidden="true">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                    </div>
+                    <h1 class="page-title">{{ $order->status === Order::STATUS_EXPIRED ? 'This order was closed' : 'This order was cancelled' }}</h1>
+                @else
+                    <div class="success-icon" aria-hidden="true">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </div>
+                    <h1 class="page-title">Thank you! Your order is in.</h1>
+                @endif
 
                 @if (! $order)
                     <p class="section-sub">You can look up your order anytime with your order number and email.</p>
@@ -43,7 +52,7 @@
                         @elseif ($proofSent)
                             We got your payment proof and are checking it against our GCash.
                         @elseif ($released)
-                            This order was {{ $order->status }}.
+                            {{ $closedNote }}
                         @else
                             We've reserved your items while we wait for your GCash payment.
                         @endif
@@ -58,6 +67,16 @@
                         <strong>{{ Store::paymentLabel($order->payment_method, $order->delivery_method) }}</strong>
                     </div>
 
+                    @if (session('order_notice'))
+                        <p class="notice notice-ok" role="status">{{ session('order_notice') }}</p>
+                    @endif
+                    @if (session('order_error'))
+                        <p class="notice" role="alert">{{ session('order_error') }}</p>
+                    @endif
+                    @if ($order->status === Order::STATUS_EXPIRED)
+                        <p class="notice">Already sent the payment? <a href="{{ route('storefront.contact') }}">Contact us</a> with your GCash reference number and we'll sort it out.</p>
+                    @endif
+
                     @if (session('proof_sent'))
                         <p class="notice notice-ok" role="status">Thanks! Your payment proof was sent. We'll confirm it shortly.</p>
                     @endif
@@ -65,7 +84,7 @@
                         <p class="notice" role="alert">{{ session('proof_error') }}</p>
                     @endif
 
-                    @if ($isCash)
+                    @if ($isCash && ! $released)
                         <ol class="next-steps">
                             <li>
                                 <strong>We prepare your order</strong>
@@ -142,7 +161,16 @@
                 {{-- While the GCash proof form is open, "Submit payment proof" is the only action. --}}
                 <div id="confirmationActions" class="panel-actions {{ $showProofForm ? 'hidden' : '' }}">
                     <a id="trackOrderButton" href="{{ $trackUrl }}" class="btn btn-primary">Track this order</a>
-                    <a href="{{ route('storefront.my-orders') }}" class="btn btn-outline">My orders</a>                </div>
+                    <a href="{{ route('storefront.my-orders') }}" class="btn btn-outline">My orders</a>
+                    @if ($released)
+                        <a href="{{ route('storefront.home') }}#shop" class="btn btn-outline">Shop again</a>
+                    @endif
+                </div>
+                @if ($canCancel)
+                    <div class="panel-cancel">
+                        @include('storefront.partials.cancel-order-dialog', ['order' => $order, 'back' => 'confirmation'])
+                    </div>
+                @endif
             </article>
         </div>
     </main>

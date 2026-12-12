@@ -16,6 +16,13 @@
 
             @include('storefront.partials.account-tabs')
 
+            @if (session('order_notice'))
+                <p class="notice notice-ok" role="status">{{ session('order_notice') }}</p>
+            @endif
+            @if (session('order_error'))
+                <p class="notice" role="alert">{{ session('order_error') }}</p>
+            @endif
+
             @if ($orders->isEmpty())
                 <section class="card empty">
                     <p class="empty-title">No orders yet</p>

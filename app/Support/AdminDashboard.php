@@ -316,7 +316,7 @@ class AdminDashboard
             ->filter(fn (Product $p) => $p->created_at !== null && $p->created_at->lt($since))
             ->reject(fn (Product $p) => $recentlySold->contains($p->id));
 
-        $points = max(0, (int) LoyaltyTransaction::query()->sum('points'));
+        $points = max(0.0, round((float) LoyaltyTransaction::query()->sum('points'), 2));
 
         return [
             'live' => $products->count(),
