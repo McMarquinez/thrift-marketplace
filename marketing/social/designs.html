@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Findora social images</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
+<!--
+  Findora social images. Open this file in a browser to see every design.
+  render.ps1 turns each one into a PNG. Change the words in CONFIG below
+  (drop day, call to action) and run render.ps1 again.
+-->
+<style>
+:root{
+  --green:#0f5c47; --green-deep:#0a4334; --green-soft:#e6f2ed;
+  --orange:#fb923c; --orange-deep:#c2410c; --peach:#fff1e8;
+  --ink:#15211d; --muted:#66736e; --paper:#f6f7f5; --white:#fff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9ddda;font-family:'Plus Jakarta Sans','Segoe UI',Arial,sans-serif;color:var(--ink);
+  display:flex;flex-direction:column;align-items:center;gap:48px;padding:48px 0}
+body.single{padding:0;gap:0;background:none}
+body.single .art:not(.on){display:none}
+.art{position:relative;overflow:hidden;flex:none}
+.label{font:600 14px/1 system-ui;color:#445;margin-bottom:-36px}
+body.single .label{display:none}
+svg{display:block}
+.mk{--mb:var(--green);--mf:#fff;--ms:var(--orange)}
+.mk.inv{--mb:#fff;--mf:var(--green);--ms:#ea580c}
+.logo{display:flex;align-items:center;gap:18px;font-weight:800;letter-spacing:-.02em}
+.pill{display:inline-flex;align-items:center;gap:14px;border-radius:999px;font-weight:800}
+.tag{position:absolute;background:#fff;color:var(--ink);border-radius:18px;font-weight:800;
+  padding:26px 34px 26px 64px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+.tag::before{content:"";position:absolute;left:26px;top:50%;width:18px;height:18px;margin-top:-9px;
+  border-radius:50%;background:var(--green)}
+.strike{position:relative;display:inline-block}
+.strike::after{content:"";position:absolute;left:-4%;right:-4%;top:52%;height:.09em;background:currentColor;transform:rotate(-6deg)}
+
+/* 1. Launch announcement 1080x1350 */
+#launch{width:1080px;height:1350px;background:var(--green);color:#fff}
+#launch .logo{position:absolute;left:84px;top:80px;font-size:48px}
+#launch .psst{position:absolute;left:78px;top:200px;font-size:250px;line-height:1;font-weight:800;font-style:italic;color:var(--orange);letter-spacing:-.04em}
+#launch h1{position:absolute;left:84px;top:470px;width:900px;font-size:84px;line-height:1.04;font-weight:800;letter-spacing:-.03em}
+#launch .tags{position:absolute;left:0;right:0;top:770px;height:240px}
+#launch .foot{position:absolute;left:0;right:0;bottom:0;height:300px;background:var(--paper);color:var(--ink);padding:56px 84px}
+#launch .foot b{display:block;font-size:58px;letter-spacing:-.03em;line-height:1.05}
+#launch .foot p{font-size:30px;color:var(--muted);font-weight:600;margin-top:16px}
+#launch .foot .pill{position:absolute;right:84px;bottom:60px;background:var(--orange-deep);color:#fff;font-size:30px;padding:22px 34px}
+
+/* 2. How it works 1080x1350 */
+#how{width:1080px;height:1350px;background:var(--paper)}
+#how .top{background:var(--green);color:#fff;padding:80px 84px 70px;height:420px;position:relative}
+#how .top .logo{font-size:40px}
+#how h2{font-size:96px;line-height:1.02;font-weight:800;letter-spacing:-.035em;margin-top:56px}
+#how h2 em{font-style:normal;color:var(--orange)}
+#how ol{list-style:none;padding:64px 84px 0;display:grid;gap:34px}
+#how li{display:grid;grid-template-columns:120px 1fr;gap:34px;align-items:center;background:#fff;border-radius:28px;padding:34px 40px;border:2px solid #e2e7e4}
+#how li i{width:120px;height:120px;border-radius:50%;background:var(--green-soft);color:var(--green);font:800 60px/120px 'Plus Jakarta Sans';text-align:center;font-style:normal}
+#how li b{display:block;font-size:44px;letter-spacing:-.02em}
+#how li span{display:block;font-size:28px;color:var(--muted);font-weight:600;margin-top:8px;line-height:1.3}
+#how .bottom{position:absolute;left:84px;right:84px;bottom:60px;display:flex;justify-content:space-between;align-items:center;font-size:28px;font-weight:700;color:var(--green)}
+
+/* 3. Why so cheap 1080x1350 */
+#why{width:1080px;height:1350px;background:var(--peach)}
+#why .logo{position:absolute;left:84px;top:80px;font-size:40px;color:var(--ink)}
+#why h2{position:absolute;left:84px;top:190px;font-size:150px;line-height:.95;font-weight:800;letter-spacing:-.045em;color:var(--green)}
+#why .lead{position:absolute;left:84px;top:520px;width:880px;font-size:38px;line-height:1.35;font-weight:600}
+#why .flow{position:absolute;left:60px;right:60px;top:760px;height:250px}
+#why ul{position:absolute;left:84px;right:84px;bottom:80px;list-style:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+#why li{background:var(--green);color:#fff;border-radius:24px;padding:30px 28px;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.01em;min-height:170px;display:flex;flex-direction:column;justify-content:space-between}
+#why li svg{margin-bottom:18px}
+
+/* 4. Drop is live story 1080x1920 */
+#drop{width:1080px;height:1920px;background:var(--green-deep);color:#fff}
+#drop .logo{position:absolute;left:0;right:0;top:250px;justify-content:center;font-size:52px}
+#drop .burst{position:absolute;left:50%;top:380px;margin-left:-280px}
+#drop h1{position:absolute;left:0;right:0;top:975px;text-align:center;font-size:150px;line-height:.98;font-weight:800;letter-spacing:-.045em}
+#drop h1 em{font-style:italic;color:var(--orange)}
+#drop .when{position:absolute;left:0;right:0;top:1290px;text-align:center;font-size:46px;font-weight:700}
+#drop .sub{position:absolute;left:120px;right:120px;top:1370px;text-align:center;font-size:34px;line-height:1.4;color:#cfe5dc;font-weight:600}
+#drop .pill{position:absolute;left:50%;transform:translateX(-50%);top:1515px;background:#fff;color:var(--green);font-size:42px;padding:30px 52px;white-space:nowrap}
+
+/* 5. Link share card 1200x630 */
+#share{width:1200px;height:630px;background:var(--paper)}
+#share .side{position:absolute;right:0;top:0;bottom:0;width:430px;background:var(--green)}
+#share .side .mk{position:absolute;left:85px;top:155px}
+#share .logo{position:absolute;left:72px;top:64px;font-size:40px}
+#share h1{position:absolute;left:72px;top:170px;width:660px;font-size:78px;line-height:1.02;font-weight:800;letter-spacing:-.035em}
+#share h1 em{font-style:normal;color:var(--orange-deep)}
+#share p{position:absolute;left:72px;top:450px;width:660px;font-size:28px;line-height:1.4;color:var(--muted);font-weight:600}
+
+/* 6. Same brands, not the same price 1080x1080 */
+#price{width:1080px;height:1080px;background:var(--green);color:#fff}
+#price h2{position:absolute;left:84px;top:84px;font-size:92px;line-height:1;font-weight:800;letter-spacing:-.04em}
+#price h2 em{font-style:normal;color:var(--orange)}
+#price .card{position:absolute;top:400px;width:420px;height:470px;border-radius:30px;padding:40px}
+#price .a{left:84px;background:rgba(255,255,255,.1);border:3px dashed rgba(255,255,255,.35)}
+#price .b{right:84px;background:#fff;color:var(--ink);transform:rotate(3deg);box-shadow:0 30px 60px rgba(0,0,0,.25)}
+#price .card small{display:block;font-size:30px;font-weight:700;opacity:.8}
+#price .card .amt{display:block;white-space:nowrap;font-size:150px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:70px}
+#price .a .amt{color:#cfe5dc;font-size:104px;margin-top:90px}
+#price .b .amt{color:var(--green)}
+#price .card .note{position:absolute;left:40px;right:40px;bottom:40px;font-size:28px;font-weight:700;line-height:1.3}
+#price .b .save{position:absolute;right:-24px;top:-30px;background:var(--orange-deep);color:#fff;border-radius:999px;font-size:30px;font-weight:800;padding:16px 26px;transform:rotate(-6deg)}
+#price .foot{position:absolute;left:84px;right:84px;bottom:70px;display:flex;justify-content:space-between;align-items:center;font-size:28px;font-weight:700}
+
+/* 7. Facebook cover 1640x624 (keeps words inside the middle 1200px) */
+#cover{width:1640px;height:624px;background:var(--green);color:#fff}
+#cover .field{position:absolute;inset:0}
+#cover .inner{position:absolute;left:220px;top:0;bottom:0;width:1200px;display:flex;flex-direction:column;justify-content:center;padding-left:40px}
+#cover h1{font-size:96px;line-height:1;font-weight:800;letter-spacing:-.04em;width:820px}
+#cover h1 em{font-style:italic;color:var(--orange)}
+#cover p{font-size:34px;line-height:1.4;font-weight:700;margin-top:34px;color:#cfe5dc;width:860px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="mark" viewBox="0 0 48 48">
+      <rect width="48" height="48" rx="13" style="fill:var(--mb)"/>
+      <circle cx="21" cy="21" r="10.25" fill="none" style="stroke:var(--mf)" stroke-width="4.5"/>
+      <path d="M28.6 28.6 36 36" fill="none" style="stroke:var(--mf)" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M21 15.6c.55 3.4 2 4.85 5.4 5.4-3.4.55-4.85 2-5.4 5.4-.55-3.4-2-4.85-5.4-5.4 3.4-.55 4.85-2 5.4-5.4Z" style="fill:var(--ms)"/>
+    </symbol>
+    <symbol id="spark" viewBox="-1 -1 2 2"><path d="M0 -1C.12 -.36 .36 -.12 1 0C.36 .12 .12 .36 0 1C-.12 .36 -.36 .12 -1 0C-.36 -.12 -.12 -.36 0 -1Z"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#fb923c"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- 1 -->
+<p class="label">launch-announcement.png · 1080×1350 · feed post</p>
+<section class="art" id="launch">
+  <div class="logo"><svg class="mk inv" width="64" height="64"><use href="#mark"/></svg>Findora</div>
+  <svg style="position:absolute;right:120px;top:150px" width="150" height="150" fill="#fb923c"><use href="#spark"/></svg>
+  <svg style="position:absolute;right:300px;top:330px" width="60" height="60" fill="#fff" opacity=".7"><use href="#spark"/></svg>
+  <svg style="position:absolute;right:90px;top:400px" width="44" height="44" fill="#fb923c" opacity=".8"><use href="#spark"/></svg>
+  <div class="psst">Psst.</div>
+  <h1>We found a shop you’ll want to keep to yourself.</h1>
+  <div class="tags">
+    <div class="tag" style="left:84px;top:40px;font-size:40px;transform:rotate(-5deg)">Real brands</div>
+    <div class="tag" style="left:400px;top:120px;font-size:40px;transform:rotate(3deg)">Brand-new</div>
+    <div class="tag" style="left:600px;top:16px;font-size:40px;transform:rotate(-2deg);background:var(--orange);color:#fff">Way under retail</div>
+  </div>
+  <div class="foot">
+    <b>Real brands.<br>Unreal prices.</b>
+    <p>Free delivery nearby · GCash or COD</p>
+    <span class="pill" data-k="cta">Shop the drop</span>
+  </div>
+</section>
+
+<!-- 2 -->
+<p class="label">how-it-works.png · 1080×1350 · feed post</p>
+<section class="art" id="how">
+  <div class="top">
+    <div class="logo"><svg class="mk inv" width="56" height="56"><use href="#mark"/></svg>Findora</div>
+    <h2>Score it in<br><em>three steps.</em></h2>
+    <svg style="position:absolute;right:96px;top:110px" width="120" height="120" fill="#fb923c"><use href="#spark"/></svg>
+  </div>
+  <ol>
+    <li><i>1</i><div><b>Browse the drop</b><span>The store price sits right next to ours. Do the math.</span></div></li>
+    <li><i>2</i><div><b>Check out in a minute</b><span>Pay by GCash or cash on delivery. No chatting needed.</span></div></li>
+    <li><i>3</i><div><b>We bring it over</b><span>Free delivery or pickup nearby. Shipping for everywhere else.</span></div></li>
+  </ol>
+  <div class="bottom"><span>Earn rewards points on every order</span><span data-k="link">Link in the post</span></div>
+</section>
+
+<!-- 3 -->
+<p class="label">why-so-cheap.png · 1080×1350 · feed post</p>
+<section class="art" id="why">
+  <div class="logo"><svg class="mk" width="56" height="56"><use href="#mark"/></svg>Findora</div>
+  <h2>Why so<br>cheap?</h2>
+  <p class="lead">Brands send creators products to review on video. When the review's done, the samples come to us, and we pass them on to you well below retail.</p>
+  <svg class="flow" viewBox="0 0 960 250">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f5c47"/></marker></defs>
+    <g font-family="Plus Jakarta Sans" font-weight="800" font-size="30" text-anchor="middle" fill="#15211d">
+      <g stroke="#0f5c47" stroke-width="5" fill="none" marker-end="url(#ar)">
+        <path d="M178 95H246"/><path d="M418 95H486"/><path d="M658 95H726"/>
+      </g>
+      <!-- brand: a parcel -->
+      <g transform="translate(96 95)"><circle r="78" fill="#fff"/><path d="M-36 -18L0 -36L36 -18V22L0 40L-36 22Z M-36 -18L0 0L36 -18 M0 0V40" fill="none" stroke="#0f5c47" stroke-width="6" stroke-linejoin="round"/></g>
+      <text x="96" y="222">Brand</text>
+      <!-- creator: a play button -->
+      <g transform="translate(336 95)"><circle r="78" fill="#fff"/><rect x="-40" y="-28" width="80" height="56" rx="14" fill="#0f5c47"/><path d="M-10 -14L16 0L-10 14Z" fill="#fff"/></g>
+      <text x="336" y="222">Creator's review</text>
+      <!-- findora -->
+      <g transform="translate(576 95)"><circle r="78" fill="#0f5c47"/><svg x="-36" y="-36" width="72" height="72" class="mk inv"><use href="#mark"/></svg></g>
+      <text x="576" y="222">Findora</text>
+      <!-- you: a home -->
+      <g transform="translate(816 95)"><circle r="78" fill="#fb923c"/><path d="M-34 4L0 -28L34 4 M-24 -4V32H24V-4" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></g>
+      <text x="816" y="222">Your door</text>
+    </g>
+  </svg>
+  <ul>
+    <li><svg width="44" height="44"><use href="#check"/></svg>Brand-new, from the brands</li>
+    <li><svg width="44" height="44"><use href="#check"/></svg>No fakes, no repacks</li>
+    <li><svg width="44" height="44"><use href="#check"/></svg>Some come with their review video</li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<p class="label">drop-is-live-story.png · 1080×1920 · Story / Reel cover</p>
+<section class="art" id="drop">
+  <div class="logo"><svg class="mk inv" width="72" height="72"><use href="#mark"/></svg>Findora</div>
+  <svg class="burst" width="560" height="560" viewBox="0 0 660 660">
+    <circle cx="330" cy="330" r="300" fill="#0f5c47"/>
+    <circle cx="330" cy="330" r="230" fill="none" stroke="#fb923c" stroke-width="4" stroke-dasharray="2 18" stroke-linecap="round"/>
+    <!-- a price tag -->
+    <g transform="translate(330 330) rotate(-14)">
+      <path d="M-150 -95H110L180 0L110 95H-150Q-170 95 -170 75V-75Q-170 -95 -150 -95Z" fill="#fff"/>
+      <circle cx="120" cy="0" r="16" fill="#0a4334"/>
+      <text x="-30" y="-18" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="800" font-size="40" fill="#66736e">NEW</text>
+      <text x="-30" y="50" text-anchor="middle" font-family="Plus Jakarta Sans" font-weight="800" font-size="72" fill="#0f5c47">FINDS</text>
+    </g>
+    <use href="#spark" x="470" y="70" width="120" height="120" fill="#fb923c"/>
+    <use href="#spark" x="70" y="440" width="80" height="80" fill="#fff"/>
+    <use href="#spark" x="520" y="480" width="50" height="50" fill="#fb923c"/>
+  </svg>
+  <h1>The drop<br>is <em>live.</em></h1>
+  <div class="when" data-k="when">New finds every Friday, 7 PM</div>
+  <div class="sub">Subscribers hear first. Sign up for drop alerts by email on the site.</div>
+  <span class="pill" data-k="storyCta">Tap the link to shop</span>
+</section>
+
+<!-- 5 -->
+<p class="label">link-share-card.png · 1200×630 · link preview, group chats, Facebook link posts</p>
+<section class="art" id="share">
+  <div class="side"><svg class="mk inv" width="260" height="260"><use href="#mark"/></svg>
+    <svg style="position:absolute;left:300px;top:90px" width="70" height="70" fill="#fb923c"><use href="#spark"/></svg>
+    <svg style="position:absolute;left:50px;top:470px" width="44" height="44" fill="#fff" opacity=".6"><use href="#spark"/></svg>
+  </div>
+  <div class="logo"><svg class="mk" width="52" height="52"><use href="#mark"/></svg>Findora</div>
+  <h1>Steals worth keeping <em>quiet</em> about.</h1>
+  <p>Real brands, brand-new, way under retail. Free delivery nearby.</p>
+</section>
+
+<!-- 6 -->
+<p class="label">same-brands-not-same-price.png · 1080×1080 · square post</p>
+<section class="art" id="price">
+  <h2>Same brands.<br><em>Not the same price.</em></h2>
+  <div class="card a"><small>In stores</small><span class="amt strike">₱₱₱₱</span><span class="note">Full retail. Mall trip. Parking.</span></div>
+  <div class="card b"><span class="save">You save</span><small>At Findora</small><span class="amt">₱</span><span class="note">Brand-new, real brands, delivered free nearby.</span></div>
+  <div class="foot"><span class="logo" style="font-size:36px"><svg class="mk inv" width="48" height="48"><use href="#mark"/></svg>Findora</span><span data-k="link">Link in the post</span></div>
+</section>
+
+<!-- 7 -->
+<p class="label">facebook-cover.png · 1640×624 · page / group cover</p>
+<section class="art" id="cover">
+  <svg class="field" viewBox="0 0 1640 624">
+    <circle cx="1440" cy="312" r="250" fill="#0a4334"/>
+    <svg x="1310" y="182" width="260" height="260" class="mk inv"><use href="#mark"/></svg>
+    <use href="#spark" x="1260" y="90" width="80" height="80" fill="#fb923c"/>
+    <use href="#spark" x="1590" y="440" width="50" height="50" fill="#fff" opacity=".6"/>
+    <use href="#spark" x="160" y="80" width="60" height="60" fill="#fb923c" opacity=".7"/>
+  </svg>
+  <div class="inner">
+    <h1>Steals worth keeping <em>quiet</em> about.</h1>
+    <p data-k="coverLine">Real brands, way under retail. New finds every Friday. Free delivery nearby.</p>
+  </div>
+</section>
+
+<script>
+{
+  // Edit these words, then run render.ps1 again.
+  const CONFIG = {
+    cta: 'Shop the drop',
+    link: 'Link in the post',
+    when: 'New finds every Friday, 7 PM',
+    storyCta: 'Tap the link to shop',
+    coverLine: 'Real brands, way under retail. New finds every Friday. Free delivery nearby.'
+  };
+  for (const el of document.querySelectorAll('[data-k]')) el.textContent = CONFIG[el.dataset.k] ?? el.textContent;
+  const id = new URLSearchParams(location.search).get('d');
+  if (id) {
+    document.body.classList.add('single');
+    const el = document.getElementById(id);
+    if (el) el.classList.add('on');
+  }
+}
+</script>
+</body>
+</html>

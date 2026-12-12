@@ -48,12 +48,17 @@ class ProductImage extends Model
     }
 
     /**
-     * Path of a smaller copy ("card": 600px square, "medium": 1000px), or the
-     * full photo when that copy hasn't been made (e.g. photos linked by URL).
+     * Path of a smaller copy ("card": 600px square, "square": 1000px square,
+     * "medium": 1000px uncropped), or the full photo when that copy hasn't
+     * been made (e.g. photos linked by URL). Photos made before the square
+     * copy existed use their medium copy until `photos:sizes` is run.
      */
     public function sizePath(string $size): string
     {
         $path = $this->sizes[$size] ?? null;
+        if ((! is_string($path) || $path === '') && $size === 'square') {
+            return $this->sizePath('medium');
+        }
 
         return is_string($path) && $path !== '' ? $path : $this->path;
     }

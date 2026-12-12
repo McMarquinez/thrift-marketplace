@@ -20,7 +20,9 @@ use RuntimeException;
  * Each photo also gets smaller copies so pages don't download the full one:
  *   card    600×600 square: shop grid, spotlight, cart, add-ons, admin list.
  *           Framed by the photo's crop if one was chosen, else centered.
- *   medium  1000px on the longest side: product page and quick view.
+ *   square  1000×1000, framed like the card: the big photo in the quick view
+ *           and on the product page, so it matches the crop.
+ *   medium  1000px on the longest side, uncropped.
  * The full 1600px photo is kept for link previews and as the source for the
  * copies, so a photo can be re-cropped any time without losing quality.
  */
@@ -32,18 +34,20 @@ class ProductPhotoService
 
     public const CARD_SIDE = 600;
     public const MEDIUM_SIDE = 1000;
+    public const SQUARE_SIDE = 1000;
     public const SIZE_QUALITY = 80;
 
     /**
-     * Apply everything the product form sent: removals, new uploads, cover choice, cover crop.
+     * Apply everything the product form sent: removals, new uploads, cover choice, crops.
      *
-     * The cover may be an existing photo id, or "new:N" for the Nth photo uploaded now.
+     * Photos are named by their id, or "new:N" for the Nth photo uploaded now.
+     * Each photo keeps its own crop; choosing the cover never moves a crop.
      *
      * @param  array<int, UploadedFile>  $uploads
      * @param  array<int, int|string>  $removeIds
-     * @param  array<string, mixed>|null  $coverCrop  {x, y, w, h} as fractions; applied to the cover
+     * @param  array<int|string, mixed>  $crops  photo id or "new:N" => {x, y, w, h} as fractions
      */
-    public function sync(Product $product, array $uploads = [], array $removeIds = [], int|string|null $coverId = null, ?array $coverCrop = null): void
+    public function sync(Product $product, array $uploads = [], array $removeIds = [], int|string|null $coverId = null, array $crops = []): void
     {
         $this->remove($product, $removeIds);
 
@@ -54,17 +58,26 @@ class ProductPhotoService
             }
         }
 
-        $coverId = (string) ($coverId ?? '');
-        if (Str::startsWith($coverId, 'new:')) {
-            $coverId = (string) (($added[(int) Str::after($coverId, 'new:')] ?? null)?->id ?? '');
-        }
+        $resolve = function (int|string|null $key) use ($added): ?int {
+            $key = (string) ($key ?? '');
+            if (Str::startsWith($key, 'new:')) {
+                return ($added[(int) Str::after($key, 'new:')] ?? null)?->id;
+            }
 
-        $requested = $coverId !== '' ? (int) $coverId : null;
-        $cover = $this->setCover($product, $requested);
+            return ctype_digit($key) ? (int) $key : null;
+        };
 
-        // Only crop the photo the frame was drawn on, never a fallback cover.
-        if ($cover && $coverCrop !== null && $requested === $cover->id) {
-            $this->crop($cover, $coverCrop);
+        $this->setCover($product, $resolve($coverId));
+
+        // Each crop goes only to the photo it was drawn on: one of this
+        // product's photos that still exists (never a stand-in).
+        $images = $product->images()->get()->keyBy('id');
+        foreach ($crops as $key => $crop) {
+            $id = $resolve($key);
+            $image = $id !== null ? $images->get($id) : null;
+            if ($image && is_array($crop)) {
+                $this->crop($image, $crop);
+            }
         }
     }
 
@@ -128,16 +141,20 @@ class ProductPhotoService
         $stamp = Str::lower(Str::random(6));
         $base = Str::beforeLast($image->path, '.webp');
 
-        $card = $this->squareCard($source, $image->crop);
+        $card = $this->squareCard($source, $image->crop, self::CARD_SIDE);
+        $square = $this->squareCard($source, $image->crop, self::SQUARE_SIDE);
         $medium = $this->fit($this->copy($source), self::MEDIUM_SIDE);
 
         $sizes = [
             'card' => "{$base}-card-{$stamp}.webp",
+            'square' => "{$base}-sq-{$stamp}.webp",
             'medium' => "{$base}-md-{$stamp}.webp",
         ];
         $disk->put($sizes['card'], $this->encode($card, self::SIZE_QUALITY));
+        $disk->put($sizes['square'], $this->encode($square, self::SIZE_QUALITY));
         $disk->put($sizes['medium'], $this->encode($medium, self::SIZE_QUALITY));
         imagedestroy($card);
+        imagedestroy($square);
         imagedestroy($medium);
 
         if (! empty($ownSource)) {
@@ -226,11 +243,12 @@ class ProductPhotoService
     }
 
     /**
-     * The square card copy: the crop frame if set, otherwise the centered square.
+     * A square copy: the crop frame if set, otherwise the centered square,
+     * at most $maxSide pixels (never scaled up).
      *
      * @param  array<string, mixed>|null  $crop
      */
-    private function squareCard(GdImage $source, ?array $crop): GdImage
+    private function squareCard(GdImage $source, ?array $crop, int $maxSide): GdImage
     {
         $width = imagesx($source);
         $height = imagesy($source);
@@ -251,7 +269,7 @@ class ProductPhotoService
         $x = max(0, min($x, $width - $side));
         $y = max(0, min($y, $height - $side));
 
-        $target = min(self::CARD_SIDE, $side);
+        $target = min($maxSide, $side);
         $card = imagecreatetruecolor($target, $target);
         imagealphablending($card, false);
         imagesavealpha($card, true);

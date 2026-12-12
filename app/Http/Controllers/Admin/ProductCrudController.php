@@ -289,14 +289,22 @@ class ProductCrudController extends CrudController
 
         $request = $this->crud->getRequest();
 
-        $crop = $request->filled('cover_crop') ? json_decode((string) $request->input('cover_crop'), true) : null;
+        // One crop per photo: {"12": {x, y, w, h}, "new:0": {...}}.
+        $crops = $request->filled('photo_crops') ? json_decode((string) $request->input('photo_crops'), true) : [];
+        $crops = is_array($crops) ? $crops : [];
+
+        // Older forms sent a single crop for the cover.
+        $coverCrop = $request->filled('cover_crop') ? json_decode((string) $request->input('cover_crop'), true) : null;
+        if (is_array($coverCrop) && $request->filled('cover_photo') && ! array_key_exists((string) $request->input('cover_photo'), $crops)) {
+            $crops[(string) $request->input('cover_photo')] = $coverCrop;
+        }
 
         app(ProductPhotoService::class)->sync(
             $product,
             (array) $request->file('new_photos', []),
             (array) $request->input('remove_photos', []),
             $request->input('cover_photo'),
-            is_array($crop) ? $crop : null,
+            $crops,
         );
     }
 }

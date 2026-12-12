@@ -728,7 +728,8 @@ if (storefrontApp) {
             .slice()
             .sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)))
             .map((image) => ({
-                medium: resolveImage(image.medium_path || image.path),
+                // The big photo is a square box: use the cropped square copy so it matches the crop.
+                medium: resolveImage(image.square_path || image.medium_path || image.path),
                 card: resolveImage(image.card_path || image.path),
             }));
         const qty = Number(product.available_quantity || 0);

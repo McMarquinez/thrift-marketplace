@@ -4,9 +4,9 @@
     - Photos are shrunk in the browser before upload (max 2000px, WebP or JPEG),
       so uploads are fast on mobile data and stay under host upload limits.
       The server then makes the final 1600px photo and its smaller copies.
-    - The cover can be cropped to a square: that frame is what buyers see on
-      shop cards. The crop is saved as a frame, not by cutting the photo, so
-      it can be changed any time.
+    - Every photo can be cropped to a square: that frame is what buyers see on
+      shop cards. Crops are saved per photo as a frame, not by cutting the
+      photo, so they can be changed any time. Cropping never changes the cover.
 --}}
 @php
     /** @var \App\Models\Product|null $entry */
@@ -15,6 +15,10 @@
         : collect();
     $oldRemoved = array_map('intval', (array) old('remove_photos', []));
     $oldCover = old('cover_photo', optional($images->firstWhere('is_primary', true))->id);
+    // Crops picked before a failed save. New files must be picked again, so only saved photos keep theirs.
+    $oldCrops = collect(json_decode((string) old('photo_crops', ''), true) ?: [])
+        ->filter(fn ($crop, $key) => ctype_digit((string) $key) && is_array($crop))
+        ->all();
 @endphp
 
 @include('crud::fields.inc.wrapper_start')
@@ -25,6 +29,7 @@
             <div class="pp-grid">
                 @foreach($images as $image)
                     <div class="pp-item {{ in_array($image->id, $oldRemoved, true) ? 'is-removed' : '' }}"
+                         data-key="{{ $image->id }}"
                          data-full="{{ $image->url() }}"
                          data-thumb="{{ $image->sizeUrl('card') }}"
                          data-crop='@json($image->crop)'>
@@ -33,7 +38,7 @@
                             <input type="radio" name="cover_photo" value="{{ $image->id }}" @checked((string) $oldCover === (string) $image->id)>
                             <span>Cover</span>
                         </label>
-                        <button type="button" class="pp-crop" data-crop-open title="Set how the cover looks on shop cards">
+                        <button type="button" class="pp-crop" data-crop-open title="Set how this photo looks on shop cards">
                             <i class="la la-crop"></i> Crop
                         </button>
                         <label class="pp-remove" title="Remove this photo when saving">
@@ -55,15 +60,15 @@
         <p id="pp-status" class="pp-status" role="status" aria-live="polite" hidden></p>
         <div id="pp-preview" class="pp-grid pp-preview"></div>
 
-        <input type="hidden" name="cover_crop" id="pp-cover-crop" value="{{ old('cover_crop') }}"
-               @if(old('cover_crop') && ! str_starts_with((string) old('cover_photo'), 'new:')) data-target="{{ old('cover_photo') }}" @else data-unused @endif>
+        {{-- {"12": {x, y, w, h}, "new:0": {...}}: the crop chosen for each photo, by photo id or new upload index. --}}
+        <input type="hidden" name="photo_crops" id="pp-crops" value="{{ $oldCrops ? json_encode($oldCrops) : '' }}">
     </div>
 
     @if(isset($field['hint']))
-        <p class="help-block">{!! $field['hint'] !!} Use <strong>Crop</strong> to choose how the cover looks on shop cards.</p>
+        <p class="help-block">{!! $field['hint'] !!} Use <strong>Crop</strong> on any photo to choose how it looks on shop cards.</p>
     @endif
 
-    @foreach(['new_photos', 'new_photos.*', 'remove_photos', 'cover_photo', 'cover_crop'] as $key)
+    @foreach(['new_photos', 'new_photos.*', 'remove_photos', 'cover_photo', 'photo_crops'] as $key)
         @error($key)<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
     @endforeach
 
@@ -71,7 +76,7 @@
     <div id="pp-cropper" class="pp-cropper" hidden>
         <div class="pp-cropper-box" role="dialog" aria-modal="true" aria-labelledby="pp-cropper-title">
             <div class="pp-cropper-head">
-                <strong id="pp-cropper-title">Crop cover photo</strong>
+                <strong id="pp-cropper-title">Crop photo</strong>
                 <span>This square is exactly what buyers see on shop cards.</span>
             </div>
             <div class="pp-cropper-stage" id="pp-cropper-stage">
@@ -99,7 +104,7 @@
         const input = document.getElementById('pp-input');
         const preview = document.getElementById('pp-preview');
         const status = document.getElementById('pp-status');
-        const cropField = document.getElementById('pp-cover-crop');
+        const cropField = document.getElementById('pp-crops');
         if (!field || !input || !preview || !cropField) return;
 
         const form = input.closest('form');
@@ -182,9 +187,9 @@
         /* ---------- Previews of new photos ---------- */
 
         input.addEventListener('change', function () {
-            // A new selection replaces the old one, so a crop of an old "new" photo no longer applies.
-            const checked = field.querySelector('input[name="cover_photo"]:checked');
-            if (checked && checked.value.startsWith('new:')) clearCrop();
+            // A new selection replaces the old one, so crops of the old new photos no longer apply.
+            Object.keys(crops).forEach((key) => { if (key.startsWith('new:')) delete crops[key]; });
+            saveCrops();
 
             busy = shrinkSelection().finally(() => { busy = null; renderPreviews(); });
             renderPreviews();
@@ -199,6 +204,7 @@
                 const url = URL.createObjectURL(file);
                 const item = document.createElement('div');
                 item.className = 'pp-item is-new';
+                item.dataset.key = 'new:' + index;
                 item.dataset.full = url;
                 item.dataset.thumb = url;
                 item.innerHTML =
@@ -207,7 +213,7 @@
                     '<label class="pp-cover" title="Use as cover photo">' +
                         '<input type="radio" name="cover_photo" value="new:' + index + '"><span>Cover</span>' +
                     '</label>' +
-                    '<button type="button" class="pp-crop" data-crop-open title="Set how the cover looks on shop cards"><i class="la la-crop"></i> Crop</button>';
+                    '<button type="button" class="pp-crop" data-crop-open title="Set how this photo looks on shop cards"><i class="la la-crop"></i> Crop</button>';
                 item.querySelector('img').src = url;
                 preview.appendChild(item);
 
@@ -217,37 +223,26 @@
                 }
             });
 
-            // Re-apply a crop already chosen for a new photo.
-            const target = cropField.dataset.target;
-            if (target && target.startsWith('new:') && cropField.value) {
-                const radio = field.querySelector('input[name="cover_photo"][value="' + target + '"]');
-                if (radio) {
-                    radio.checked = true;
-                    paintTile(radio.closest('.pp-item'), JSON.parse(cropField.value));
-                }
-            }
+            // Re-apply crops already chosen for the new photos.
+            preview.querySelectorAll('.pp-item').forEach(function (item) {
+                if (crops[item.dataset.key]) paintTile(item, crops[item.dataset.key]);
+            });
         }
 
-        /* ---------- Cover crop ---------- */
+        /* ---------- Crops: one per photo, independent of the cover ---------- */
 
-        function clearCrop() {
-            const target = cropField.dataset.target;
-            const radio = target && field.querySelector('input[name="cover_photo"][value="' + target + '"]');
-            const tile = radio && radio.closest('.pp-item');
-            if (tile && tile.dataset.thumb) tile.querySelector('img').src = tile.dataset.thumb;
-            cropField.value = '';
-            delete cropField.dataset.target;
+        let crops = {};
+        try {
+            crops = cropField.value ? (JSON.parse(cropField.value) || {}) : {};
+        } catch (e) {
+            crops = {};
         }
 
-        // A crop kept from a failed save only applies to a saved photo (new files must be picked again).
-        if (cropField.hasAttribute('data-unused')) cropField.value = '';
+        function saveCrops() {
+            cropField.value = Object.keys(crops).length ? JSON.stringify(crops) : '';
+        }
 
-        // Changing the cover drops a crop made for a different photo.
-        field.addEventListener('change', function (event) {
-            if (event.target.name === 'cover_photo' && cropField.dataset.target && cropField.dataset.target !== event.target.value) {
-                clearCrop();
-            }
-        });
+        const tileFor = (key) => Array.from(field.querySelectorAll('.pp-item')).find((item) => item.dataset.key === key);
 
         // Show the chosen frame on the tile, so the grid matches the shop.
         function paintTile(item, crop) {
@@ -265,6 +260,12 @@
             };
             img.src = item.dataset.full;
         }
+
+        // Crops kept from a failed save: show them on their tiles again.
+        Object.keys(crops).forEach(function (key) {
+            const tile = tileFor(key);
+            if (tile) paintTile(tile, crops[key]);
+        });
 
         const cropper = document.getElementById('pp-cropper');
         const stage = document.getElementById('pp-cropper-stage');
@@ -309,7 +310,7 @@
         }
 
         function openCropper(item) {
-            const radio = item.querySelector('input[name="cover_photo"]');
+            const key = item.dataset.key;
             view.item = item;
             cropImg.onload = function () {
                 cropper.hidden = false;
@@ -320,10 +321,8 @@
                 view.min = view.side / Math.min(view.w, view.h);
 
                 // Start from this photo's current frame: one chosen now, else the saved one.
-                let crop = null;
-                if (cropField.value && cropField.dataset.target === radio.value) {
-                    crop = JSON.parse(cropField.value);
-                } else if (item.dataset.crop && item.dataset.crop !== 'null' && !radio.value.startsWith('new:')) {
+                let crop = crops[key] || null;
+                if (!crop && item.dataset.crop && item.dataset.crop !== 'null' && !key.startsWith('new:')) {
                     crop = JSON.parse(item.dataset.crop);
                 }
 
@@ -359,7 +358,6 @@
 
         cropper.querySelector('[data-crop-apply]').addEventListener('click', function () {
             const item = view.item;
-            const radio = item.querySelector('input[name="cover_photo"]');
             const total = (n) => n * view.scale;
             const crop = {
                 x: +(-view.x / total(view.w)).toFixed(5),
@@ -368,10 +366,9 @@
                 h: +(view.side / total(view.h)).toFixed(5),
             };
 
-            // Cropping a photo makes it the cover.
-            radio.checked = true;
-            cropField.value = JSON.stringify(crop);
-            cropField.dataset.target = radio.value;
+            // Each photo keeps its own crop; the cover stays whatever was chosen.
+            crops[item.dataset.key] = crop;
+            saveCrops();
             paintTile(item, crop);
             closeCropper();
         });

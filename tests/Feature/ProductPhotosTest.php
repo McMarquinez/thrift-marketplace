@@ -129,11 +129,13 @@ class ProductPhotosTest extends TestCase
         $image = Product::query()->where('sku', 'PH-1')->firstOrFail()->images->first();
         $disk = Storage::disk('public');
 
-        $this->assertSame(['card', 'medium'], array_keys($image->sizes));
+        $this->assertSame(['card', 'square', 'medium'], array_keys($image->sizes));
         [$cardW, $cardH] = getimagesizefromstring($disk->get($image->sizes['card']));
+        [$squareW, $squareH] = getimagesizefromstring($disk->get($image->sizes['square']));
         [$mediumW, $mediumH] = getimagesizefromstring($disk->get($image->sizes['medium']));
 
         $this->assertSame([600, 600], [$cardW, $cardH]);
+        $this->assertSame([1000, 1000], [$squareW, $squareH]);
         $this->assertSame([1000, 667], [$mediumW, $mediumH]);
 
         // Shop cards and the admin list use the small copy; the API offers every size.
@@ -141,9 +143,11 @@ class ProductPhotosTest extends TestCase
         $this->getJson('/api/products/photo-test-serum')
             ->assertJsonPath('data.primary_image.card_path', $image->sizes['card'])
             ->assertJsonPath('data.primary_image.medium_path', $image->sizes['medium'])
+            ->assertJsonPath('data.primary_image.square_path', $image->sizes['square'])
             ->assertJsonPath('data.images.0.card_path', $image->sizes['card']);
 
-        $this->get('/p/photo-test-serum')->assertOk()->assertSee($image->sizes['medium']);
+        // The big square photo on the product page is the cropped square copy.
+        $this->get('/p/photo-test-serum')->assertOk()->assertSee($image->sizes['square']);
     }
 
     public function test_cropping_the_cover_reframes_its_card(): void
@@ -188,6 +192,88 @@ class ProductPhotosTest extends TestCase
         $this->assertNull($first->crop);
     }
 
+    public function test_each_photo_keeps_its_own_crop_and_the_cover_stays(): void
+    {
+        $this->createWithPhotos([
+            UploadedFile::fake()->image('a.jpg', 1600, 800),
+            UploadedFile::fake()->image('b.jpg', 1600, 800),
+            UploadedFile::fake()->image('c.jpg', 800, 1600),
+        ]);
+        $product = Product::query()->where('sku', 'PH-1')->firstOrFail();
+        [$a, $b, $c] = $product->images->all();
+        $this->assertTrue($a->is_primary);
+        $cards = [$a->sizes['card'], $b->sizes['card'], $c->sizes['card']];
+
+        // Crop all three, the last one last; the first photo stays the cover.
+        $this->actingAs($this->admin, backpack_guard_name())
+            ->put('/admin/product/'.$product->id, $this->productData([
+                'id' => $product->id,
+                'cover_photo' => (string) $a->id,
+                'photo_crops' => json_encode([
+                    $a->id => ['x' => 0.5, 'y' => 0, 'w' => 0.5, 'h' => 1],
+                    $b->id => ['x' => 0, 'y' => 0, 'w' => 0.5, 'h' => 1],
+                    $c->id => ['x' => 0, 'y' => 0.5, 'w' => 1, 'h' => 0.5],
+                ]),
+            ]))
+            ->assertSessionHasNoErrors();
+
+        [$a, $b, $c] = [$a->fresh(), $b->fresh(), $c->fresh()];
+        $this->assertTrue($a->is_primary, 'cropping never moves the cover');
+        $this->assertFalse($c->is_primary);
+        $this->assertEquals(['x' => 0.5, 'y' => 0, 'w' => 0.5, 'h' => 1], $a->crop);
+        $this->assertEquals(['x' => 0, 'y' => 0, 'w' => 0.5, 'h' => 1], $b->crop);
+        $this->assertEquals(['x' => 0, 'y' => 0.5, 'w' => 1, 'h' => 0.5], $c->crop);
+
+        // Every photo got a freshly framed card.
+        foreach ([$a, $b, $c] as $i => $image) {
+            $this->assertNotSame($cards[$i], $image->sizes['card']);
+            Storage::disk('public')->assertExists($image->sizes['card']);
+        }
+    }
+
+    public function test_new_photos_can_each_be_cropped_on_upload_without_moving_the_cover(): void
+    {
+        $this->createWithPhotos([
+            UploadedFile::fake()->image('a.jpg', 800, 800),
+            UploadedFile::fake()->image('b.jpg', 1200, 600),
+            UploadedFile::fake()->image('c.jpg', 1200, 600),
+        ], [
+            'cover_photo' => 'new:0',
+            'photo_crops' => json_encode([
+                'new:1' => ['x' => 0, 'y' => 0, 'w' => 0.5, 'h' => 1],
+                'new:2' => ['x' => 0.5, 'y' => 0, 'w' => 0.5, 'h' => 1],
+            ]),
+        ]);
+
+        [$first, $second, $third] = Product::query()->where('sku', 'PH-1')->firstOrFail()->images->all();
+
+        $this->assertTrue($first->is_primary);
+        $this->assertNull($first->crop);
+        $this->assertEquals(['x' => 0, 'y' => 0, 'w' => 0.5, 'h' => 1], $second->crop);
+        $this->assertEquals(['x' => 0.5, 'y' => 0, 'w' => 0.5, 'h' => 1], $third->crop);
+    }
+
+    public function test_crops_for_other_products_photos_are_ignored(): void
+    {
+        $this->createWithPhotos([UploadedFile::fake()->image('a.jpg', 800, 800)]);
+        $product = Product::query()->where('sku', 'PH-1')->firstOrFail();
+        $other = Product::query()->create([
+            'sku' => 'OTHER-1', 'name' => 'Other', 'slug' => 'other', 'price' => 100,
+            'stock_quantity' => 1, 'condition' => 'new', 'status' => Product::STATUS_PUBLISHED,
+            'category_id' => $product->category_id,
+        ]);
+        $foreign = $other->images()->create(['path' => 'products/x.webp', 'sort_order' => 1]);
+
+        $this->actingAs($this->admin, backpack_guard_name())
+            ->put('/admin/product/'.$product->id, $this->productData([
+                'id' => $product->id,
+                'photo_crops' => json_encode([$foreign->id => ['x' => 0, 'y' => 0, 'w' => 0.5, 'h' => 0.5]]),
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($foreign->fresh()->crop);
+    }
+
     public function test_a_crop_is_never_applied_to_a_fallback_cover(): void
     {
         $this->createWithPhotos([UploadedFile::fake()->image('a.jpg', 800, 800)]);
@@ -203,6 +289,42 @@ class ProductPhotosTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertNull($product->images->first()->fresh()->crop);
+    }
+
+    public function test_the_big_square_photo_follows_the_crop(): void
+    {
+        // Left half red, right half blue: crop the right half and the square copy is all blue.
+        $source = imagecreatetruecolor(1600, 800);
+        imagefilledrectangle($source, 0, 0, 799, 799, imagecolorallocate($source, 255, 0, 0));
+        imagefilledrectangle($source, 800, 0, 1599, 799, imagecolorallocate($source, 0, 0, 255));
+        $file = tempnam(sys_get_temp_dir(), 'pp').'.png';
+        imagepng($source, $file);
+
+        $this->createWithPhotos([new UploadedFile($file, 'halves.png', 'image/png', null, true)]);
+        $image = Product::query()->where('sku', 'PH-1')->firstOrFail()->images->first();
+        app(\App\Services\ProductPhotoService::class)->crop($image, ['x' => 0.5, 'y' => 0, 'w' => 0.5, 'h' => 1]);
+        $image->refresh();
+
+        $square = imagecreatefromstring(Storage::disk('public')->get($image->sizes['square']));
+        $this->assertSame([800, 800], [imagesx($square), imagesy($square)]); // never scaled up
+        foreach ([[5, 5], [400, 400], [790, 790]] as [$x, $y]) {
+            $rgb = imagecolorat($square, $x, $y);
+            $this->assertLessThan(60, ($rgb >> 16) & 0xFF, 'no red from the left half');
+            $this->assertGreaterThan(190, $rgb & 0xFF, 'blue from the cropped right half');
+        }
+    }
+
+    public function test_photos_made_before_the_square_copy_fall_back_to_medium_and_get_one_from_the_command(): void
+    {
+        $this->createWithPhotos([UploadedFile::fake()->image('a.jpg', 1200, 800)]);
+        $image = Product::query()->where('sku', 'PH-1')->firstOrFail()->images->first();
+        $image->forceFill(['sizes' => ['card' => $image->sizes['card'], 'medium' => $image->sizes['medium']]])->save();
+
+        $this->assertSame($image->sizes['medium'], $image->fresh()->sizePath('square'));
+
+        $this->artisan('photos:sizes')->expectsOutputToContain('Made smaller copies for 1 photo(s)')->assertSuccessful();
+        Storage::disk('public')->assertExists($image->fresh()->sizes['square']);
+        $this->artisan('photos:sizes')->expectsOutputToContain('Made smaller copies for 0 photo(s)')->assertSuccessful();
     }
 
     public function test_a_frame_outside_the_photo_falls_back_to_centered(): void
@@ -263,8 +385,8 @@ class ProductPhotosTest extends TestCase
             ->get('/admin/product/'.$product->id.'/edit')
             ->assertOk()
             ->assertSee('data-crop-open', false)
-            ->assertSee('name="cover_crop"', false)
-            ->assertSee('Crop cover photo');
+            ->assertSee('name="photo_crops"', false)
+            ->assertSee('Crop photo');
     }
 
     /**

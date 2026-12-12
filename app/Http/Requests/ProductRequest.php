@@ -83,6 +83,8 @@ class ProductRequest extends FormRequest
             'cover_photo' => ['nullable', 'regex:/^(new:)?\d+$/'],
             // Square frame for the cover's shop card: JSON {x, y, w, h} as fractions.
             'cover_crop' => ['nullable', 'json'],
+            // Square frame per photo: JSON {"<photo id or new:N>": {x, y, w, h}}.
+            'photo_crops' => ['nullable', 'json', 'max:20000'],
         ];
     }
 

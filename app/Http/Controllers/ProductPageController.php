@@ -35,7 +35,8 @@ class ProductPageController extends Controller
         // Full-size URLs for search engines; the page itself shows the smaller copies.
         $images = $sorted->map(fn (ProductImage $image) => $image->url());
         $gallery = $sorted->map(fn (ProductImage $image) => [
-            'medium' => $image->sizeUrl('medium'),
+            // The big photo is square, so it uses the cropped square copy.
+            'main' => $image->sizeUrl('square'),
             'card' => $image->sizeUrl('card'),
         ]);
 

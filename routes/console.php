@@ -27,7 +27,8 @@ Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
 Artisan::command('photos:sizes {--all : Remake the copies of every photo, not just the ones missing them}', function (\App\Services\ProductPhotoService $photos) {
     $query = \App\Models\ProductImage::query();
     if (! $this->option('all')) {
-        $query->whereNull('sizes');
+        // Missing copies, or made before the 1000px square copy existed.
+        $query->where(fn ($q) => $q->whereNull('sizes')->orWhere('sizes', 'not like', '%"square"%'));
     }
 
     $made = 0;

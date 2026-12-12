@@ -34,7 +34,7 @@
                     @php($status = $product->availabilityState())
                     <div class="dialog-main {{ $status === 'sold' ? 'is-sold' : '' }}">
                         @if ($gallery->isNotEmpty())
-                            <img id="pdMainImage" src="{{ $gallery->first()['medium'] }}" alt="{{ $product->name }}">
+                            <img id="pdMainImage" src="{{ $gallery->first()['main'] }}" alt="{{ $product->name }}">
                         @else
                             <div class="img-placeholder" aria-hidden="true"><span>{{ mb_strtoupper(mb_substr($product->name, 0, 1)) }}</span></div>
                         @endif
@@ -50,7 +50,7 @@
                     @if ($gallery->count() > 1)
                         <div class="dialog-thumbs">
                             @foreach ($gallery as $i => $photo)
-                                <button type="button" class="thumb {{ $i === 0 ? 'active' : '' }}" data-thumb="{{ $photo['medium'] }}" aria-label="Show image {{ $i + 1 }}">
+                                <button type="button" class="thumb {{ $i === 0 ? 'active' : '' }}" data-thumb="{{ $photo['main'] }}" aria-label="Show image {{ $i + 1 }}">
                                     <img src="{{ $photo['card'] }}" alt="" loading="lazy">
                                 </button>
                             @endforeach
