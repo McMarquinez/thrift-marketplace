@@ -58,6 +58,14 @@ class ProcessOrdersController extends Controller
         ]);
     }
 
+    /** 80 mm thermal receipt for one order; opens the print dialog on load. */
+    public function receipt(int $id): View
+    {
+        $order = Order::query()->with(['items', 'shipment'])->findOrFail($id);
+
+        return view('admin.order-receipt', ['order' => $order]);
+    }
+
     /** Move every ticked order one step forward. */
     public function advance(Request $request, OrderWorkflow $workflow): RedirectResponse
     {
