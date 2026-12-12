@@ -110,6 +110,10 @@
                                 <td>
                                     <a href="{{ backpack_url('order/'.$order->id.'/show') }}" class="fw-semibold text-nowrap">{{ $order->order_number }}</a>
                                     <div class="text-muted small">{{ $order->created_at?->diffForHumans() }}</div>
+                                    <a href="{{ route('admin.order.receipt', ['id' => $order->id]) }}" target="_blank" rel="noopener"
+                                       class="small text-nowrap receipt-link" title="Print a receipt for {{ $order->order_number }}">
+                                        <i class="la la-print"></i> Print receipt
+                                    </a>
                                     @if ($stage === OrderWorkflow::STAGE_PAYMENT && $order->expires_at)
                                         <div class="small text-warning">Holds stock until {{ $order->expires_at->format('g:i A') }}</div>
                                     @endif

@@ -217,6 +217,31 @@ class OrderProcessingTest extends TestCase
         $this->assertSame(Order::STATUS_PENDING_PAYMENT, $order->fresh()->status);
     }
 
+    public function test_admin_can_print_a_receipt_without_the_customer_phone(): void
+    {
+        $order = $this->placeOrder($this->product(['name' => 'Vintage denim jacket']), 'local_delivery');
+
+        $this->asAdmin()->get('/admin/process-orders?stage=payment')
+            ->assertOk()
+            ->assertSee(route('admin.order.receipt', ['id' => $order->id]), false);
+
+        $this->asAdmin()->get("/admin/order/{$order->id}/receipt")
+            ->assertOk()
+            ->assertSee($order->order_number)
+            ->assertSee('Vintage denim jacket')
+            ->assertSee('Neighbor Nina')
+            ->assertSee('Blk 2 Lot 4')
+            ->assertSee('size: 80mm auto', false)
+            ->assertDontSee('09170000000');
+    }
+
+    public function test_guests_cannot_open_a_receipt(): void
+    {
+        $order = $this->placeOrder($this->product(), 'pickup');
+
+        $this->get("/admin/order/{$order->id}/receipt")->assertRedirect();
+    }
+
     private function asAdmin(): static
     {
         return $this->actingAs($this->admin, backpack_guard_name());

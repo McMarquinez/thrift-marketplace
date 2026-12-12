@@ -34,6 +34,7 @@ Route::group([
     Route::post('order/{id}/shipment', 'OrderCrudController@saveShipment')->name('admin.order.shipment');
     Route::get('process-orders', 'ProcessOrdersController@index')->name('admin.process-orders');
     Route::post('process-orders/advance', 'ProcessOrdersController@advance')->name('admin.process-orders.advance');
+    Route::get('order/{id}/receipt', 'ProcessOrdersController@receipt')->whereNumber('id')->name('admin.order.receipt');
     Route::crud('payment', 'PaymentCrudController');
     Route::get('payment-settings', 'PaymentSettingsController@edit')->name('admin.payment-settings');
     Route::post('payment-settings', 'PaymentSettingsController@update')->name('admin.payment-settings.update');
