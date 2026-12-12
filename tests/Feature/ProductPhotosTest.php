@@ -392,6 +392,58 @@ class ProductPhotosTest extends TestCase
     /**
      * @param  array<int, UploadedFile>  $photos
      */
+    public function test_photos_can_be_reordered_with_new_ones_placed_between(): void
+    {
+        $this->createWithPhotos([
+            UploadedFile::fake()->image('a.jpg'),
+            UploadedFile::fake()->image('b.jpg'),
+            UploadedFile::fake()->image('c.jpg'),
+        ]);
+        $product = Product::query()->where('sku', 'PH-1')->firstOrFail();
+        [$a, $b, $c] = $product->images->all();
+
+        // C first (and so the cover), a new photo second, then A; B was left out.
+        $this->actingAs($this->admin, backpack_guard_name())
+            ->put('/admin/product/'.$product->id, $this->productData([
+                'id' => $product->id,
+                'new_photos' => [UploadedFile::fake()->image('d.jpg')],
+                'cover_photo' => (string) $c->id,
+                'photo_order' => json_encode([(string) $c->id, 'new:0', (string) $a->id, '999999']),
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $images = $product->fresh()->images;
+        $this->assertSame([$c->id, $images[1]->id, $a->id, $b->id], $images->pluck('id')->all());
+        $this->assertNotContains($images[1]->id, [$a->id, $b->id, $c->id]);
+        $this->assertTrue($images[0]->is_primary);
+        $this->assertSame(1, $images->where('is_primary', true)->count());
+    }
+
+    public function test_saving_without_an_order_keeps_the_photo_order(): void
+    {
+        $this->createWithPhotos([UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')]);
+        $product = Product::query()->where('sku', 'PH-1')->firstOrFail();
+        $before = $product->images->pluck('id')->all();
+
+        $this->actingAs($this->admin, backpack_guard_name())
+            ->put('/admin/product/'.$product->id, $this->productData(['id' => $product->id]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($before, $product->fresh()->images->pluck('id')->all());
+    }
+
+    public function test_photos_field_offers_drag_to_reorder(): void
+    {
+        $this->createWithPhotos([UploadedFile::fake()->image('a.jpg')]);
+        $product = Product::query()->where('sku', 'PH-1')->firstOrFail();
+
+        $this->actingAs($this->admin, backpack_guard_name())
+            ->get('/admin/product/'.$product->id.'/edit')
+            ->assertOk()
+            ->assertSee('name="photo_order"', false)
+            ->assertSee('pp-grip', false);
+    }
+
     private function createWithPhotos(array $photos, array $extra = []): void
     {
         $this->actingAs($this->admin, backpack_guard_name())

@@ -4,6 +4,9 @@
     - Photos are shrunk in the browser before upload (max 2000px, WebP or JPEG),
       so uploads are fast on mobile data and stay under host upload limits.
       The server then makes the final 1600px photo and its smaller copies.
+    - Photos can be dragged into the order buyers see them in. The first photo
+      is the cover: dragging one to the front makes it the cover, and picking
+      a cover moves it to the front.
     - Every photo can be cropped to a square: that frame is what buyers see on
       shop cards. Crops are saved per photo as a frame, not by cutting the
       photo, so they can be changed any time. Cropping never changes the cover.
@@ -13,6 +16,12 @@
     $images = isset($entry) && $entry
         ? $entry->images()->reorder()->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id')->get()
         : collect();
+    // Order arranged before a failed save: put the saved photos back in it.
+    $oldOrder = array_values(array_filter((array) json_decode((string) old('photo_order', ''), true), 'is_scalar'));
+    if ($oldOrder) {
+        $rank = array_flip(array_map('strval', $oldOrder));
+        $images = $images->sortBy(fn ($image) => $rank[(string) $image->id] ?? PHP_INT_MAX)->values();
+    }
     $oldRemoved = array_map('intval', (array) old('remove_photos', []));
     $oldCover = old('cover_photo', optional($images->firstWhere('is_primary', true))->id);
     // Crops picked before a failed save. New files must be picked again, so only saved photos keep theirs.
@@ -25,15 +34,15 @@
     <label class="form-label">{!! $field['label'] !!}</label>
 
     <div id="pp-field">
-        @if($images->isNotEmpty())
-            <div class="pp-grid">
+            <div class="pp-grid pp-sortable" id="pp-grid">
                 @foreach($images as $image)
                     <div class="pp-item {{ in_array($image->id, $oldRemoved, true) ? 'is-removed' : '' }}"
                          data-key="{{ $image->id }}"
                          data-full="{{ $image->url() }}"
                          data-thumb="{{ $image->sizeUrl('card') }}"
                          data-crop='@json($image->crop)'>
-                        <img src="{{ $image->sizeUrl('card') }}" alt="{{ $image->alt_text }}" loading="lazy">
+                        <img src="{{ $image->sizeUrl('card') }}" alt="{{ $image->alt_text }}" loading="lazy" draggable="false">
+                        <button type="button" class="pp-grip" title="Drag to reorder (or focus and use the arrow keys)" aria-label="Move photo"><i class="la la-grip-vertical"></i></button>
                         <label class="pp-cover" title="Use as cover photo">
                             <input type="radio" name="cover_photo" value="{{ $image->id }}" @checked((string) $oldCover === (string) $image->id)>
                             <span>Cover</span>
@@ -49,7 +58,6 @@
                     </div>
                 @endforeach
             </div>
-        @endif
 
         <label class="pp-drop" for="pp-input">
             <i class="la la-camera"></i>
@@ -58,17 +66,18 @@
             <input id="pp-input" type="file" name="new_photos[]" accept="image/jpeg,image/png,image/webp" multiple>
         </label>
         <p id="pp-status" class="pp-status" role="status" aria-live="polite" hidden></p>
-        <div id="pp-preview" class="pp-grid pp-preview"></div>
 
         {{-- {"12": {x, y, w, h}, "new:0": {...}}: the crop chosen for each photo, by photo id or new upload index. --}}
         <input type="hidden" name="photo_crops" id="pp-crops" value="{{ $oldCrops ? json_encode($oldCrops) : '' }}">
+        {{-- ["12", "new:0", "7"]: every photo, saved or new, in the order arranged. --}}
+        <input type="hidden" name="photo_order" id="pp-order" value="">
     </div>
 
     @if(isset($field['hint']))
-        <p class="help-block">{!! $field['hint'] !!} Use <strong>Crop</strong> on any photo to choose how it looks on shop cards.</p>
+        <p class="help-block">{!! $field['hint'] !!} Drag photos to change their order; the first one is the cover. Use <strong>Crop</strong> on any photo to choose how it looks on shop cards.</p>
     @endif
 
-    @foreach(['new_photos', 'new_photos.*', 'remove_photos', 'cover_photo', 'photo_crops'] as $key)
+    @foreach(['new_photos', 'new_photos.*', 'remove_photos', 'cover_photo', 'photo_crops', 'photo_order'] as $key)
         @error($key)<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
     @endforeach
 
@@ -102,10 +111,11 @@
     (function () {
         const field = document.getElementById('pp-field');
         const input = document.getElementById('pp-input');
-        const preview = document.getElementById('pp-preview');
+        const preview = document.getElementById('pp-grid');
         const status = document.getElementById('pp-status');
         const cropField = document.getElementById('pp-crops');
-        if (!field || !input || !preview || !cropField) return;
+        const orderField = document.getElementById('pp-order');
+        if (!field || !input || !preview || !cropField || !orderField) return;
 
         const form = input.closest('form');
         const MAX_SIDE = 2000;      // the server makes the final 1600px photo
@@ -196,8 +206,11 @@
         });
 
         function renderPreviews() {
-            preview.innerHTML = '';
-            const hasCover = !!field.querySelector('.pp-grid:not(.pp-preview) input[name="cover_photo"]');
+            preview.querySelectorAll('.pp-item.is-new').forEach((item) => {
+                URL.revokeObjectURL(item.dataset.full);
+                item.remove();
+            });
+            const hasCover = !!preview.querySelector('.pp-item:not(.is-new) input[name="cover_photo"]');
 
             Array.from(input.files || []).forEach(function (file, index) {
                 if (!file.type.startsWith('image/')) return;
@@ -208,7 +221,8 @@
                 item.dataset.full = url;
                 item.dataset.thumb = url;
                 item.innerHTML =
-                    '<img alt="">' +
+                    '<img alt="" draggable="false">' +
+                    '<button type="button" class="pp-grip" title="Drag to reorder (or focus and use the arrow keys)" aria-label="Move photo"><i class="la la-grip-vertical"></i></button>' +
                     '<span class="pp-new-tag">New</span>' +
                     '<label class="pp-cover" title="Use as cover photo">' +
                         '<input type="radio" name="cover_photo" value="new:' + index + '"><span>Cover</span>' +
@@ -224,10 +238,111 @@
             });
 
             // Re-apply crops already chosen for the new photos.
-            preview.querySelectorAll('.pp-item').forEach(function (item) {
+            preview.querySelectorAll('.pp-item.is-new').forEach(function (item) {
                 if (crops[item.dataset.key]) paintTile(item, crops[item.dataset.key]);
             });
+            saveOrder();
         }
+
+        /* ---------- Order: drag tiles; the first photo is the cover ---------- */
+
+        const tiles = () => Array.from(preview.querySelectorAll('.pp-item'));
+
+        function saveOrder() {
+            const keys = tiles().map((item) => item.dataset.key);
+            orderField.value = keys.length ? JSON.stringify(keys) : '';
+        }
+
+        // The first photo that is not being removed becomes the cover.
+        function coverFirst() {
+            const first = tiles().find((item) => !item.classList.contains('is-removed'));
+            const radio = first?.querySelector('input[name="cover_photo"]');
+            if (radio && !radio.checked) radio.checked = true;
+        }
+
+        // Picking a cover moves that photo to the front.
+        preview.addEventListener('change', function (event) {
+            if (event.target.name !== 'cover_photo' || !event.target.checked) return;
+            preview.prepend(event.target.closest('.pp-item'));
+            saveOrder();
+        });
+
+        // Arrow keys on the grip move a photo one place.
+        preview.addEventListener('keydown', function (event) {
+            const grip = event.target.closest('.pp-grip');
+            if (!grip) return;
+            const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            const item = grip.closest('.pp-item');
+            const list = tiles();
+            const i = list.indexOf(item);
+            if (step < 0 && i > 0) list[i - 1].before(item);
+            if (step > 0 && i < list.length - 1) list[i + 1].after(item);
+            coverFirst();
+            saveOrder();
+            grip.focus();
+        });
+
+        // Mouse: drag anywhere on a photo. Touch and pen: by the grip, so the page still scrolls.
+        let drag = null;
+
+        function placeAt(x, y) {
+            const target = document.elementFromPoint(x, y)?.closest('.pp-item');
+            if (!target || target === drag.item || !preview.contains(target)) return;
+            const rect = target.getBoundingClientRect();
+            x > rect.left + rect.width / 2 ? target.after(drag.placeholder) : target.before(drag.placeholder);
+        }
+
+        preview.addEventListener('pointerdown', function (event) {
+            const item = event.target.closest('.pp-item');
+            if (!item || event.button !== 0) return;
+            const onGrip = !!event.target.closest('.pp-grip');
+            if (!onGrip && (event.target.closest('button, label, input') || event.pointerType !== 'mouse')) return;
+            drag = { item, id: event.pointerId, x0: event.clientX, y0: event.clientY, started: false };
+            item.setPointerCapture(event.pointerId);
+        });
+
+        preview.addEventListener('pointermove', function (event) {
+            if (!drag || event.pointerId !== drag.id) return;
+            if (!drag.started) {
+                if (Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) < 5) return;
+                const rect = drag.item.getBoundingClientRect();
+                drag.placeholder = document.createElement('div');
+                drag.placeholder.className = 'pp-placeholder';
+                drag.item.before(drag.placeholder);
+                Object.assign(drag.item.style, { width: rect.width + 'px', height: rect.height + 'px', left: rect.left + 'px', top: rect.top + 'px' });
+                drag.item.classList.add('is-dragging');
+                drag.dx = event.clientX - rect.left;
+                drag.dy = event.clientY - rect.top;
+                drag.started = true;
+            }
+            event.preventDefault();
+            drag.item.style.left = (event.clientX - drag.dx) + 'px';
+            drag.item.style.top = (event.clientY - drag.dy) + 'px';
+            placeAt(event.clientX, event.clientY);
+        });
+
+        const endDrag = function (event) {
+            if (!drag || event.pointerId !== drag.id) return;
+            const { item, started, placeholder } = drag;
+            drag = null;
+            if (!started) return;
+            placeholder.replaceWith(item);
+            item.classList.remove('is-dragging');
+            item.removeAttribute('style');
+            coverFirst();
+            saveOrder();
+        };
+        preview.addEventListener('pointerup', endDrag);
+        preview.addEventListener('pointercancel', endDrag);
+
+        // A drag that ends on a photo must not also click its buttons.
+        preview.addEventListener('click', function (event) {
+            if (event.target.closest('.pp-grip')) event.preventDefault();
+        });
+
+        saveOrder();
 
         /* ---------- Crops: one per photo, independent of the cover ---------- */
 

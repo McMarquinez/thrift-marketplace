@@ -102,6 +102,7 @@
                     <label class="select-field">
                         <span class="sr-only">Sort by</span>
                         <select id="sortSelect">
+                            <option value="featured">Featured</option>
                             <option value="savings">Biggest savings</option>
                             <option value="latest">Newest</option>
                             <option value="price_asc">Price: low to high</option>

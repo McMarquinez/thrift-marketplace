@@ -24,6 +24,8 @@ Route::group([
     Route::post('product/import', 'ProductImportController@preview')->name('admin.product.import.preview');
     Route::post('product/import/confirm', 'ProductImportController@confirm')->name('admin.product.import.confirm');
     Route::post('product/import/cancel', 'ProductImportController@cancel')->name('admin.product.import.cancel');
+    Route::get('product/arrange', 'ProductArrangeController@index')->name('admin.product.arrange');
+    Route::post('product/arrange', 'ProductArrangeController@save')->name('admin.product.arrange.save');
     Route::crud('product', 'ProductCrudController');
     Route::crud('customer', 'CustomerCrudController');
     Route::crud('contact-message', 'ContactMessageCrudController');

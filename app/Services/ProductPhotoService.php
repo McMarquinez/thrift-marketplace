@@ -46,8 +46,9 @@ class ProductPhotoService
      * @param  array<int, UploadedFile>  $uploads
      * @param  array<int, int|string>  $removeIds
      * @param  array<int|string, mixed>  $crops  photo id or "new:N" => {x, y, w, h} as fractions
+     * @param  list<int|string>|null  $order  photo ids and "new:N" in the order to show them; null keeps the order
      */
-    public function sync(Product $product, array $uploads = [], array $removeIds = [], int|string|null $coverId = null, array $crops = []): void
+    public function sync(Product $product, array $uploads = [], array $removeIds = [], int|string|null $coverId = null, array $crops = [], ?array $order = null): void
     {
         $this->remove($product, $removeIds);
 
@@ -66,6 +67,10 @@ class ProductPhotoService
 
             return ctype_digit($key) ? (int) $key : null;
         };
+
+        if ($order !== null) {
+            $this->reorder($product, array_map($resolve, $order));
+        }
 
         $this->setCover($product, $resolve($coverId));
 
@@ -190,6 +195,25 @@ class ProductPhotoService
                 }
             }
             $image->delete();
+        });
+    }
+
+    /**
+     * Number the product's photos in the given order (ids of other products
+     * and unknown ids are ignored); photos left out keep their order, after.
+     *
+     * @param  array<int, int|null>  $ids
+     */
+    public function reorder(Product $product, array $ids): void
+    {
+        $images = $product->images()->reorder()->orderBy('sort_order')->orderBy('id')->pluck('id')->all();
+        $ids = array_values(array_unique(array_filter($ids, fn ($id) => in_array($id, $images, true))));
+        $ordered = [...$ids, ...array_values(array_diff($images, $ids))];
+
+        DB::transaction(function () use ($ordered): void {
+            foreach ($ordered as $index => $id) {
+                ProductImage::query()->whereKey($id)->update(['sort_order' => $index + 1]);
+            }
         });
     }
 

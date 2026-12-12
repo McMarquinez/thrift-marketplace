@@ -85,6 +85,7 @@ class ProductRequest extends FormRequest
             'cover_crop' => ['nullable', 'json'],
             // Square frame per photo: JSON {"<photo id or new:N>": {x, y, w, h}}.
             'photo_crops' => ['nullable', 'json', 'max:20000'],
+            'photo_order' => ['nullable', 'json', 'max:5000'],
         ];
     }
 

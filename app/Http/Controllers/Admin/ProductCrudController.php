@@ -185,6 +185,19 @@ class ProductCrudController extends CrudController
             'model' => \App\Models\Brand::class,
             'attribute' => 'name',
         ]);
+
+        $creating = $this->crud->getCurrentOperation() === 'create';
+        CRUD::addField([
+            'name' => 'shop_position',
+            'label' => 'Place in the shop',
+            'type' => 'select_from_array',
+            'options' => $creating
+                ? ['top' => 'At the top', 'bottom' => 'At the bottom']
+                : ['' => 'Keep where it is', 'top' => 'Move to the top', 'bottom' => 'Move to the bottom'],
+            'allows_null' => false,
+            'default' => $creating ? 'top' : '',
+            'hint' => 'Where it shows under Featured in the shop. To fine-tune the order, use <a href="'.e(route('admin.product.arrange')).'">Arrange order</a>.',
+        ]);
     }
 
     /**
@@ -261,6 +274,7 @@ class ProductCrudController extends CrudController
 
         $response = $this->traitStore();
         $this->syncPhotos();
+        $this->applyShopPosition();
 
         if ($once) {
             $remembered === null ? session()->forget('create.saveAction') : session(['create.saveAction' => $remembered]);
@@ -273,8 +287,25 @@ class ProductCrudController extends CrudController
     {
         $response = $this->traitUpdate();
         $this->syncPhotos();
+        $this->applyShopPosition();
 
         return $response;
+    }
+
+    /**
+     * "Place in the shop": top or bottom of the Featured order.
+     */
+    private function applyShopPosition(): void
+    {
+        $product = $this->crud->entry;
+        $where = (string) $this->crud->getRequest()->input('shop_position', '');
+        if (! $product || ! in_array($where, ['top', 'bottom'], true)) {
+            return;
+        }
+
+        $others = \App\Models\Product::withTrashed()->whereKeyNot($product->getKey());
+        $position = $where === 'top' ? (int) $others->min('sort_order') - 1 : (int) $others->max('sort_order') + 1;
+        \App\Models\Product::withTrashed()->whereKey($product->getKey())->toBase()->update(['sort_order' => $position]);
     }
 
     /**
@@ -299,12 +330,17 @@ class ProductCrudController extends CrudController
             $crops[(string) $request->input('cover_photo')] = $coverCrop;
         }
 
+        // ["12", "new:0", "7"]: the photos in the order they were arranged.
+        $order = $request->filled('photo_order') ? json_decode((string) $request->input('photo_order'), true) : null;
+        $order = is_array($order) ? array_values(array_filter($order, fn ($key) => is_string($key) || is_int($key))) : null;
+
         app(ProductPhotoService::class)->sync(
             $product,
             (array) $request->file('new_photos', []),
             (array) $request->input('remove_photos', []),
             $request->input('cover_photo'),
             $crops,
+            $order,
         );
     }
 }

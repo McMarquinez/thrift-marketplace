@@ -57,7 +57,39 @@ class Product extends Model
             'cost_price' => 'decimal:2',
             'stock_quantity' => 'integer',
             'details' => 'array',
+            'sort_order' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // New products go to the top of the shop's own order.
+        static::creating(function (Product $product): void {
+            if (! $product->isDirty('sort_order')) {
+                $product->sort_order = (int) static::withTrashed()->min('sort_order') - 1;
+            }
+        });
+    }
+
+    /**
+     * Saves the admin's order: the given ids first, in that order, then every
+     * other product in the order it already had.
+     *
+     * @param  list<int>  $ids
+     */
+    public static function arrange(array $ids): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $rest = static::withTrashed()->whereNotIn('id', $ids)
+            ->orderBy('sort_order')->orderByDesc('id')->pluck('id')->all();
+        $known = static::withTrashed()->whereIn('id', $ids)->pluck('id')->all();
+        $ids = array_values(array_intersect($ids, $known));
+
+        DB::transaction(function () use ($ids, $rest): void {
+            foreach ([...$ids, ...$rest] as $index => $id) {
+                static::withTrashed()->whereKey($id)->toBase()->update(['sort_order' => $index + 1]);
+            }
+        });
     }
 
     /**
@@ -330,6 +362,14 @@ class Product extends Model
             'CASE WHEN products.stock_quantity > ('.$reserved->toSql().') THEN 0 WHEN products.stock_quantity > 0 THEN 1 ELSE 2 END',
             $reserved->getBindings()
         );
+    }
+
+    /**
+     * The admin's own order (Arrange products), newest first within a tie.
+     */
+    public function scopeShopOrder(Builder $query): Builder
+    {
+        return $query->orderBy('products.sort_order')->orderByDesc('products.id');
     }
 
     /**

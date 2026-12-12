@@ -65,6 +65,8 @@ class CatalogController extends Controller
         $query->availableFirst();
 
         match ($request->input('sort')) {
+            // The order the shop owner set in Arrange products.
+            'featured' => $query->shopOrder(),
             'price_asc' => $query->orderBy('price'),
             'price_desc' => $query->orderByDesc('price'),
             'savings' => $query

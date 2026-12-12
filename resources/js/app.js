@@ -507,7 +507,7 @@ if (storefrontApp) {
         categories: [],
         cart: getCart(),
         loading: true,
-        query: { search: '', categoryId: '', sort: 'savings', availableOnly: false, page: 1, perPage: 24 },
+        query: { search: '', categoryId: '', sort: 'featured', availableOnly: false, page: 1, perPage: 24 },
         pagination: { currentPage: 1, lastPage: 1, total: 0 },
         known: new Map(),
     };
