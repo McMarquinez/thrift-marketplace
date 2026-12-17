@@ -22,7 +22,7 @@ class CartAddOnsTest extends TestCase
         $this->makeProduct(['sku' => 'OUT', 'stock_quantity' => 0]);
 
         $held = $this->makeProduct(['sku' => 'HELD', 'stock_quantity' => 1]);
-        $this->postJson('/api/orders', $this->orderPayload($held))->assertCreated();
+        $this->checkoutAsCustomer($this->orderPayload($held))->assertCreated();
 
         $skus = $this->addOnSkus("exclude={$inCart->id}");
 

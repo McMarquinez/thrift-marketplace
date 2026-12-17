@@ -21,14 +21,15 @@ Route::get('/p/{product:slug}', [ProductPageController::class, 'show'])->name('s
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [StorefrontSessionController::class, 'create'])->name('login');
-    Route::post('/login', [StorefrontSessionController::class, 'store'])->name('login.store');
+    // Throttled per IP so passwords can't be guessed by brute force.
+    Route::post('/login', [StorefrontSessionController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
     Route::get('/register', [StorefrontUserRegistrationController::class, 'create'])->name('register');
-    Route::post('/register', [StorefrontUserRegistrationController::class, 'store'])->name('register.store');
+    Route::post('/register', [StorefrontUserRegistrationController::class, 'store'])->middleware('throttle:10,1')->name('register.store');
 
     Route::get('/forgot-password', [StorefrontPasswordResetController::class, 'create'])->name('password.request');
-    Route::post('/forgot-password', [StorefrontPasswordResetController::class, 'store'])->name('password.email');
+    Route::post('/forgot-password', [StorefrontPasswordResetController::class, 'store'])->middleware('throttle:5,1')->name('password.email');
     Route::get('/reset-password/{token}', [StorefrontPasswordResetController::class, 'edit'])->name('password.reset');
-    Route::post('/reset-password', [StorefrontPasswordResetController::class, 'update'])->name('password.update');
+    Route::post('/reset-password', [StorefrontPasswordResetController::class, 'update'])->middleware('throttle:10,1')->name('password.update');
 });
 
 Route::post('/logout', [StorefrontSessionController::class, 'destroy'])

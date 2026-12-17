@@ -7,6 +7,19 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class OrderResource extends JsonResource
 {
+    private bool $includeCustomerDetails = true;
+
+    /**
+     * For look-ups that aren't tied to the signed-in owner (Track order):
+     * drop the customer's name, email, phone and address.
+     */
+    public function withoutCustomerDetails(): static
+    {
+        $this->includeCustomerDetails = false;
+
+        return $this;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -21,12 +34,12 @@ class OrderResource extends JsonResource
             'payment_method' => $this->payment_method,
             'shipping_status' => $this->shipping_status,
             'delivery_method' => $this->delivery_method,
-            'customer' => [
+            'customer' => $this->when($this->includeCustomerDetails, fn () => [
                 'name' => $this->customer_name,
                 'email' => $this->customer_email,
                 'phone' => $this->customer_phone,
-            ],
-            'shipping_address' => $this->shipping_address,
+            ]),
+            'shipping_address' => $this->when($this->includeCustomerDetails, fn () => $this->shipping_address),
             'pricing' => [
                 'subtotal' => (float) $this->subtotal,
                 'shipping_fee' => (float) $this->shipping_fee,

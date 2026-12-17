@@ -13,9 +13,10 @@ Route::get('/products/{product:slug}', [CatalogController::class, 'showProduct']
 Route::get('/categories', [CatalogController::class, 'categories']);
 Route::get('/brands', [CatalogController::class, 'brands']);
 
-Route::post('/orders', [OrderController::class, 'store']);
-Route::get('/orders/{orderNumber}', [OrderController::class, 'show']);
+// Orders are placed only by signed-in customers through POST /checkout (routes/web.php).
 // Marking an order paid is only for a trusted payment provider holding the shared secret.
 Route::post('/orders/{orderNumber}/payment', [OrderController::class, 'payment'])->middleware(VerifyPaymentSecret::class);
-Route::post('/orders/track', [OrderController::class, 'track']);
+// Order number + email look-up for the public Track order page. Throttled so
+// nobody can guess their way through other customers' orders.
+Route::post('/orders/track', [OrderController::class, 'track'])->middleware('throttle:10,1');
 Route::post('/payments/webhook', PaymentWebhookController::class)->middleware(VerifyPaymentSecret::class);

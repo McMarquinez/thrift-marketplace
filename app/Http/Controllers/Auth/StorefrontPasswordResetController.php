@@ -26,11 +26,11 @@ class StorefrontPasswordResetController extends Controller
             'email' => ['required', 'string', 'email'],
         ]);
 
-        $status = Password::sendResetLink($request->only('email'));
+        Password::sendResetLink($request->only('email'));
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('status', __($status))
-            : back()->withErrors(['email' => __($status)]);
+        // Same answer whether or not the email has an account, so this form
+        // can't be used to find out who shops here.
+        return back()->with('status', 'If that email has an account, we\'ve sent a link to reset the password.');
     }
 
     public function edit(Request $request, string $token): View

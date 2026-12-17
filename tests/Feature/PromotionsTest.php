@@ -301,7 +301,7 @@ class PromotionsTest extends TestCase
 
     private function checkout(Product $product, array $overrides = [])
     {
-        return $this->postJson('/api/orders', array_merge([
+        return $this->checkoutAsCustomer(array_merge([
             'customer_name' => 'Neighbor Nina',
             'customer_email' => 'nina@example.com',
             'customer_phone' => '09170000000',

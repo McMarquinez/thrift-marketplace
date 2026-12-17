@@ -209,15 +209,14 @@ class LoyaltyPointsTest extends TestCase
         $this->assertSame(-20.0, $customer->loyaltyBalance());
     }
 
-    public function test_guest_api_orders_do_not_earn_or_spend_points(): void
+    public function test_guests_cannot_place_orders_or_spend_points(): void
     {
         $product = $this->product(['price' => 1000]);
 
-        $this->postJson('/api/orders', $this->payload($product, ['redeem_points' => 100]))
-            ->assertCreated()
-            ->assertJsonPath('data.pricing.points_redeemed', 0);
+        $this->postJson('/api/orders', $this->payload($product, ['redeem_points' => 100]))->assertNotFound();
+        $this->postJson('/checkout', $this->payload($product, ['redeem_points' => 100]))->assertUnauthorized();
 
-        $this->markPaid(Order::query()->firstOrFail());
+        $this->assertSame(0, Order::query()->count());
         $this->assertSame(0, LoyaltyTransaction::query()->count());
     }
 

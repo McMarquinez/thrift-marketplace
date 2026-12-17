@@ -362,7 +362,7 @@ class OrderLifecycleFixesTest extends TestCase
 
         $response = $customer
             ? $this->actingAs($customer)->postJson('/checkout', $payload)
-            : $this->postJson('/api/orders', $payload);
+            : $this->checkoutAsCustomer($payload);
 
         $response->assertCreated();
 

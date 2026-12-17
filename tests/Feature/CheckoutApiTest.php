@@ -28,12 +28,12 @@ class CheckoutApiTest extends TestCase
             'type' => 'integer',
         ]);
 
-        $response = $this->postJson('/api/orders', [
+        $response = $this->checkoutAsCustomer([
             'customer_name' => 'Jane Customer',
             'customer_email' => 'jane@example.com',
             'customer_phone' => '09171234567',
             'shipping_address' => 'Blk 3 Lot 9 Sample Street',
-            'payment_method' => 'bank_transfer',
+            'payment_method' => 'gcash',
             'items' => [
                 ['product_id' => $product->id, 'quantity' => 2],
             ],
@@ -56,7 +56,7 @@ class CheckoutApiTest extends TestCase
     {
         $product = $this->createPublishedProduct(1, 100);
 
-        $response = $this->postJson('/api/orders', [
+        $response = $this->checkoutAsCustomer([
             'customer_name' => 'Jane Customer',
             'customer_email' => 'jane2@example.com',
             'shipping_address' => 'Sample Address',
@@ -76,11 +76,11 @@ class CheckoutApiTest extends TestCase
         $this->withHeader('X-Payment-Secret', 'test-secret');
         $product = $this->createPublishedProduct(3, 120);
 
-        $orderResponse = $this->postJson('/api/orders', [
+        $orderResponse = $this->checkoutAsCustomer([
             'customer_name' => 'Repeat Customer',
             'customer_email' => 'repeat@example.com',
             'shipping_address' => 'Address 1',
-            'payment_method' => 'manual',
+            'payment_method' => 'gcash',
             'items' => [
                 ['product_id' => $product->id, 'quantity' => 2],
             ],
@@ -110,7 +110,7 @@ class CheckoutApiTest extends TestCase
     public function test_orders_cannot_be_marked_paid_without_the_payment_secret(): void
     {
         $product = $this->createPublishedProduct(3, 120);
-        $orderNumber = $this->postJson('/api/orders', [
+        $orderNumber = $this->checkoutAsCustomer([
             'customer_name' => 'Sneaky',
             'customer_email' => 'sneaky@example.com',
             'shipping_address' => 'Address 1',
@@ -142,11 +142,11 @@ class CheckoutApiTest extends TestCase
     {
         $product = $this->createPublishedProduct(2, 80);
 
-        $orderResponse = $this->postJson('/api/orders', [
+        $orderResponse = $this->checkoutAsCustomer([
             'customer_name' => 'Tracker',
             'customer_email' => 'tracker@example.com',
             'shipping_address' => 'Address 1',
-            'payment_method' => 'manual',
+            'payment_method' => 'gcash',
             'items' => [
                 ['product_id' => $product->id, 'quantity' => 1],
             ],

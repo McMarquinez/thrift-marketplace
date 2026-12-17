@@ -60,7 +60,7 @@ class StorefrontPricingDeliveryTest extends TestCase
         $this->makeProduct(['sku' => 'OUT', 'stock_quantity' => 0]);
         $reserved = $this->makeProduct(['sku' => 'HELD', 'stock_quantity' => 1]);
 
-        $this->postJson('/api/orders', $this->orderPayload($reserved))->assertCreated();
+        $this->checkoutAsCustomer($this->orderPayload($reserved))->assertCreated();
 
         $skus = collect($this->getJson('/api/products?available_only=1')->assertOk()->json('data'))->pluck('sku')->all();
 
@@ -71,7 +71,7 @@ class StorefrontPricingDeliveryTest extends TestCase
     {
         $product = $this->makeProduct(['price' => 250]);
 
-        $this->postJson('/api/orders', $this->orderPayload($product, ['delivery_method' => 'local_delivery']))
+        $this->checkoutAsCustomer($this->orderPayload($product, ['delivery_method' => 'local_delivery']))
             ->assertCreated()
             ->assertJsonPath('data.delivery_method', 'local_delivery')
             ->assertJsonPath('data.pricing.shipping_fee', 0)
@@ -82,7 +82,7 @@ class StorefrontPricingDeliveryTest extends TestCase
     {
         $product = $this->makeProduct(['price' => 250]);
 
-        $this->postJson('/api/orders', $this->orderPayload($product, ['delivery_method' => 'shipping']))
+        $this->checkoutAsCustomer($this->orderPayload($product, ['delivery_method' => 'shipping']))
             ->assertCreated()
             ->assertJsonPath('data.pricing.shipping_fee', 120)
             ->assertJsonPath('data.pricing.total', 370);
@@ -95,7 +95,7 @@ class StorefrontPricingDeliveryTest extends TestCase
         $payload = $this->orderPayload($product, ['delivery_method' => 'pickup']);
         unset($payload['shipping_address']);
 
-        $this->postJson('/api/orders', $payload)
+        $this->checkoutAsCustomer($payload)
             ->assertCreated()
             ->assertJsonPath('data.delivery_method', 'pickup')
             ->assertJsonPath('data.shipping_address', 'Pickup')
@@ -108,9 +108,9 @@ class StorefrontPricingDeliveryTest extends TestCase
 
         $payload = $this->orderPayload($product, ['delivery_method' => 'local_delivery']);
         unset($payload['shipping_address']);
-        $this->postJson('/api/orders', $payload)->assertUnprocessable()->assertJsonValidationErrors('shipping_address');
+        $this->checkoutAsCustomer($payload)->assertUnprocessable()->assertJsonValidationErrors('shipping_address');
 
-        $this->postJson('/api/orders', $this->orderPayload($product, ['delivery_method' => 'drone']))
+        $this->checkoutAsCustomer($this->orderPayload($product, ['delivery_method' => 'drone']))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('delivery_method');
     }

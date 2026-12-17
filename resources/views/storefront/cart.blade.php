@@ -82,8 +82,8 @@
                             </label>
 
                             <label class="form-field form-field-full" for="checkoutEmail">
-                                <span>Email</span>
-                                <input id="checkoutEmail" name="customer_email" type="email" maxlength="255" autocomplete="email" value="{{ auth()->user()?->email }}" required>
+                                <span>Email <small>(from your account)</small></span>
+                                <input id="checkoutEmail" name="customer_email" type="email" maxlength="255" autocomplete="email" value="{{ auth()->user()?->email }}" readonly required>
                             </label>
 
                             <label id="addressField" class="form-field form-field-full" for="checkoutAddress">

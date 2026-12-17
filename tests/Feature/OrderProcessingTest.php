@@ -277,7 +277,7 @@ class OrderProcessingTest extends TestCase
 
         $response = $customer
             ? $this->actingAs($customer)->postJson('/checkout', $payload)
-            : $this->postJson('/api/orders', $payload);
+            : $this->checkoutAsCustomer($payload);
 
         return Order::query()->where('order_number', $response->assertCreated()->json('data.order_number'))->firstOrFail();
     }

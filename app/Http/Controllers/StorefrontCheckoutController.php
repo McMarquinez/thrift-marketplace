@@ -107,7 +107,12 @@ class StorefrontCheckoutController extends Controller
         ]);
 
         try {
-            $order = $this->orderService->createOrder($request->validated(), $request->user());
+            // The order and its customer record are keyed on the account's own
+            // email, so nobody can attach an order to, or overwrite the saved
+            // name, phone and address of, someone else's email.
+            $payload = array_merge($request->validated(), ['customer_email' => $request->user()->email]);
+
+            $order = $this->orderService->createOrder($payload, $request->user());
 
             return (new OrderResource($order))
                 ->response()
